@@ -354,6 +354,7 @@
        stays down in the dish and the top face moves over it, so the pressed arm loses its
        side wall and the opposite arm shows more of it. Only the drawing moves: #gb-dpad
        itself keeps still, because mobile_frame.js measures it to find the direction. */
+    #gb-dpad { --dpad-tilt: 0.65; } /* how far it rocks: 0 = flat, 1 = strong. Shade and shadow follow. */
     #gb-dpad .dp-top {
       transform-origin: 60px 59.5px;
       transition: transform 0.20s cubic-bezier(0.30, 1.75, 0.50, 1);
@@ -361,10 +362,10 @@
     #gb-dpad .d-hl,
     #gb-dpad .d-up,
     #gb-dpad .d-cast { opacity: 0; transition: opacity 0.14s ease-out; }
-    #gb-dpad.up .dp-top    { transform: scaleY(0.900); }
-    #gb-dpad.down .dp-top  { transform: scaleY(1.100); }
-    #gb-dpad.left .dp-top  { transform: skewY(-5.7deg); }
-    #gb-dpad.right .dp-top { transform: skewY(5.7deg); }
+    #gb-dpad.up .dp-top    { transform: scaleY(calc(1 - 0.10 * var(--dpad-tilt))); }
+    #gb-dpad.down .dp-top  { transform: scaleY(calc(1 + 0.10 * var(--dpad-tilt))); }
+    #gb-dpad.left .dp-top  { transform: skewY(calc(-5.7deg * var(--dpad-tilt))); }
+    #gb-dpad.right .dp-top { transform: skewY(calc(5.7deg * var(--dpad-tilt))); }
     #gb-dpad.up .dp-top,
     #gb-dpad.down .dp-top,
     #gb-dpad.left .dp-top,
@@ -373,7 +374,7 @@
     #gb-dpad.up .u,
     #gb-dpad.down .d,
     #gb-dpad.left .l,
-    #gb-dpad.right .r { opacity: 1; transition-duration: 0.05s; }
+    #gb-dpad.right .r { opacity: var(--dpad-tilt); transition-duration: 0.05s; }
     @media (prefers-reduced-motion: reduce) {
       #gb-dpad .dp-top,
       #gb-dpad .d-hl,
