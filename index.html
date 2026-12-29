@@ -30,7 +30,7 @@
       align-items: center;
       justify-content: center;
     }
-    .gb-pcb, .gb-bezel-top, .gb-bezel-brand, #gb-controls { display: none; }
+    .gb-pcb, .gb-plastic, .gb-mould, .gb-bezel-top, .gb-bezel-brand, #gb-controls { display: none; }
 
     #stage {
       position: relative;
@@ -85,11 +85,27 @@
     #hud-bar button:hover { background: #2f3959; }
 
     /* =====================================================================
-       ATOMIC PURPLE GAME BOY COLOR SHELL (MOBILE & OPTIONAL DESKTOP FRAME)
+       ATOMIC PURPLE SHELL (MOBILE & OPTIONAL DESKTOP FRAME)
+
+       Back to front:
+         #gb-shell     inside of the back half of the case, lit from above
+         .gb-pcb       the electronics, softened and tinted once by one SVG filter
+         .gb-plastic   the clear violet front half: tint, wall thickness, rim light
+         .gb-mould     what is moulded into the front half: posts, ribs, reflection
+         #stage + #gb-controls   opaque parts that sit on top
+
+       .gb-pcb, .gb-plastic and .gb-mould never change once painted. will-change on
+       .gb-mould keeps the buttons on a layer above them, so a press or a game frame
+       does not make the browser draw the plastic again.
        ===================================================================== */
+    html.gb-active {
+      --ap-line: rgba(222, 210, 255, 0.55);   /* light caught by an edge */
+      --ap-ink: #eee8ff;                      /* lettering printed on the plastic */
+      --ap-well: rgba(30, 16, 74, 0.42);      /* recess under the buttons */
+      --ap-shade: rgba(22, 10, 58, 0.62);
+    }
     html.gb-active body {
-      background:
-        radial-gradient(circle at 50% 18%, #dcc4f0 0%, #b48ad4 42%, #8a5cb4 100%);
+      background: radial-gradient(circle at 50% 22%, #efedf2 0%, #cfcbd8 52%, #a7a2b6 100%);
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
     html.gb-active #hud-bar { display: none; }
@@ -98,16 +114,39 @@
       position: relative;
       overflow: hidden;
       background:
-        radial-gradient(ellipse at 18% 8%, rgba(236, 214, 255, 0.46) 0%, transparent 38%),
-        radial-gradient(ellipse at 86% 92%, rgba(98, 48, 156, 0.28) 0%, transparent 46%),
-        linear-gradient(165deg, rgba(168, 108, 214, 0.58) 0%, rgba(138, 78, 192, 0.64) 48%, rgba(108, 56, 164, 0.70) 100%);
-      border: 3px solid rgba(176, 118, 220, 0.78);
+        radial-gradient(ellipse at 50% 74%, rgba(196, 180, 255, 0.55) 0%, rgba(196, 180, 255, 0) 60%),
+        linear-gradient(180deg, #8673cd 0%, #6d58b8 55%, #55419c 100%);
+      border: 3px solid #7d69c6;
       box-shadow:
-        0 18px 42px rgba(48, 36, 68, 0.38),
-        inset 0 2px 3px rgba(255, 255, 255, 0.55),
-        inset 0 -10px 18px rgba(78, 58, 112, 0.22),
-        inset 8px 0 14px rgba(255, 255, 255, 0.16),
-        inset -8px 0 14px rgba(72, 52, 108, 0.18);
+        0 2px 3px rgba(40, 24, 96, 0.45),
+        0 22px 46px rgba(74, 48, 156, 0.42);
+    }
+
+    /* The clear front half. Plastic is deepest in colour where you look through the
+       most of it, so the tint gathers along the edges and thins out in the middle. */
+    html.gb-active .gb-plastic {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      border-radius: inherit;
+      background:
+        radial-gradient(ellipse at 50% 70%, rgba(150, 112, 240, 0.20) 0%, rgba(66, 40, 146, 0.34) 100%),
+        linear-gradient(168deg, rgba(142, 122, 212, 0.34) 0%, rgba(108, 84, 184, 0.26) 45%, rgba(66, 44, 136, 0.36) 100%);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.75),
+        inset 0 0 0 1px rgba(214, 200, 255, 0.42),
+        inset 0 0 10px 4px rgba(54, 28, 134, 0.60),
+        inset 0 -10px 22px rgba(44, 22, 116, 0.42);
+    }
+    /* Inner face of the case wall: a second, thinner line of light inside the rim */
+    html.gb-active .gb-plastic::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border: 1px solid rgba(214, 200, 255, 0.30);
+      border-radius: 16px 16px 40px 16px;
     }
 
     /* Portrait Handheld Dimensions */
@@ -123,37 +162,46 @@
         width: 100vw;
         height: 100dvh;
         border-radius: 0 0 46px 0;
+        box-shadow: none;
         border-left: 0; border-right: 0; border-top: 0;
         padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
       }
+      html.gb-portrait body { background: #17102e; }
     }
 
-    /* Faint Internal PCB / Circuitry Visible Through Translucent Atomic Purple */
-    html.gb-active .gb-pcb {
+    /* Electronics (blurred and tinted by #gbSee) and the moulded details over them.
+       "slice" keeps every part in proportion on any phone: extra length is cropped
+       behind the screen, and the parts stay lined up with the buttons above them. */
+    html.gb-active .gb-pcb,
+    html.gb-active .gb-mould {
       display: block;
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       pointer-events: none;
-      opacity: 0.8;
-      mix-blend-mode: normal;
-      z-index: 0;
     }
+    html.gb-active .gb-pcb { z-index: 0; }
+    html.gb-active .gb-mould { z-index: 1; will-change: transform; }
+    html.gb-portrait .gb-only-land,
+    html.gb-landscape .gb-only-port { display: none; }
 
-    /* Dark Recessed Screen Bezel */
+    /* Opaque, glossy screen surround */
     html.gb-active #stage {
       position: relative;
       z-index: 2;
       width: 100%;
       flex-direction: column;
       padding: 10px 14px 10px;
-      background: linear-gradient(180deg, rgba(58, 56, 64, 0.92) 0%, rgba(36, 34, 42, 0.96) 100%);
-      border: 2px solid rgba(28, 26, 34, 0.88);
+      background:
+        linear-gradient(112deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 21%, rgba(255, 255, 255, 0) 21.4%),
+        linear-gradient(180deg, #26242b 0%, #131217 100%);
+      border: 2px solid #0d0c11;
       border-radius: 14px 14px 30px 14px;
       box-shadow:
-        inset 0 3px 8px rgba(0, 0, 0, 0.62),
-        0 2px 0 rgba(255, 255, 255, 0.18);
+        inset 0 1px 1px rgba(255, 255, 255, 0.22),
+        0 0 0 1px rgba(206, 190, 255, 0.42),
+        0 7px 16px rgba(20, 8, 62, 0.55);
     }
 
     html.gb-active .gb-bezel-top {
@@ -165,7 +213,7 @@
       gap: 8px;
       font-size: 8px;
       letter-spacing: 0.12em;
-      color: #9e96bd;
+      color: #b3aec4;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       font-weight: 700;
     }
@@ -230,13 +278,12 @@
       min-width: 118px;
       height: 28px;
       padding: 0 18px;
-      border: 2px solid rgba(92, 74, 122, 0.55);
+      border: 1px solid rgba(222, 210, 255, 0.34);
       border-radius: 14px;
-      background: linear-gradient(180deg, rgba(168, 118, 206, 0.48) 0%, rgba(128, 78, 176, 0.56) 100%);
+      background: linear-gradient(180deg, rgba(44, 24, 108, 0.62) 0%, rgba(74, 50, 154, 0.50) 100%);
       box-shadow:
-        inset 0 1px 2px rgba(62, 46, 88, 0.35),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.28),
-        0 1px 0 rgba(255, 255, 255, 0.2);
+        inset 0 2px 4px rgba(22, 10, 58, 0.55),
+        0 1px 0 rgba(222, 210, 255, 0.40);
     }
     .nontendo-logo span {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -245,8 +292,8 @@
       font-size: 14px;
       letter-spacing: -0.03em;
       line-height: 1;
-      color: rgba(62, 46, 88, 0.78);
-      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+      color: var(--ap-ink);
+      text-shadow: 0 1px 1px rgba(22, 10, 58, 0.7);
       text-transform: none;
     }
     .gb-color-word span:nth-child(1) { color: #e84c5c; }
@@ -281,7 +328,7 @@
       padding: 4px 4px;
     }
 
-    /* Big Tactile Translucent Purple-Tinted D-Pad */
+    /* Solid D-pad in a round dish pressed into the clear plastic */
     #gb-dpad {
       position: relative;
       width: 132px;
@@ -289,45 +336,59 @@
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
       cursor: pointer;
-      filter: drop-shadow(0 5px 7px rgba(14, 6, 36, 0.65));
     }
-    #gb-dpad svg { display: block; width: 100%; height: 100%; }
+    #gb-dpad::before {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 62%, rgba(120, 98, 206, 0.30) 0%, rgba(58, 34, 136, 0.40) 68%, rgba(34, 16, 92, 0.55) 100%);
+      box-shadow:
+        inset 0 3px 7px var(--ap-shade),
+        inset 0 -1px 1px rgba(222, 210, 255, 0.35),
+        0 1px 1px var(--ap-line);
+    }
+    #gb-dpad svg { position: relative; display: block; width: 100%; height: 100%; }
     #gb-dpad .d-hl { opacity: 0; transition: opacity 0.05s; }
     #gb-dpad.up .d-hl.u,
     #gb-dpad.down .d-hl.d,
     #gb-dpad.left .d-hl.l,
     #gb-dpad.right .d-hl.r { opacity: 0.42; }
 
-    /* Angled Round A & B Buttons (Atomic Purple Tinted) */
+    /* Angled round A & B buttons: solid, domed, in a shared moulded well */
     .gb-ab-cluster {
       position: relative;
       width: 176px;
       height: 112px;
-      background: rgba(48, 40, 64, 0.22);
-      border: 1px solid rgba(70, 60, 88, 0.28);
+      background: linear-gradient(180deg, rgba(34, 16, 92, 0.50) 0%, rgba(92, 68, 180, 0.34) 100%);
+      border: 1px solid transparent;
       border-radius: 56px;
       transform: rotate(-24deg);
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 16px;
-      box-shadow: inset 0 3px 8px rgba(12, 5, 32, 0.62);
+      box-shadow:
+        inset 0 3px 7px var(--ap-shade),
+        inset 0 -1px 1px rgba(222, 210, 255, 0.35),
+        0 1px 1px var(--ap-line);
     }
     .gb-btn-ab {
       width: 52px;
       height: 52px;
       border-radius: 50%;
-      border: 1px solid rgba(30, 30, 34, 0.7);
-      background: radial-gradient(circle at 32% 28%, #5a5a62 0%, #2e2e34 58%, #1a1a1e 100%);
-      color: #ececf0;
+      border: 1px solid #0f0e13;
+      background: radial-gradient(circle at 36% 24%, #77747f 0%, #403d47 30%, #29272e 66%, #1b1a1f 100%);
+      color: #dcd8e6;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       font-size: 19px;
       font-weight: 900;
       text-shadow: 0 1px 2px rgba(24, 8, 56, 0.8);
       box-shadow:
-        0 4px 0 #111114,
-        0 7px 14px rgba(20, 16, 28, 0.45),
-        inset 0 2px 4px rgba(255, 255, 255, 0.22);
+        0 4px 0 #0f0e13,
+        0 8px 12px rgba(20, 8, 62, 0.60),
+        inset 0 1px 1px rgba(255, 255, 255, 0.34);
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
       cursor: pointer;
@@ -370,9 +431,13 @@
       width: 52px;
       height: 17px;
       border-radius: 9px;
-      border: 1px solid rgba(24, 24, 28, 0.7);
-      background: linear-gradient(180deg, #4a4a52 0%, #24242a 100%);
-      box-shadow: 0 3px 0 #111114, 0 5px 8px rgba(20, 16, 28, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.2);
+      border: 1px solid #0f0e13;
+      background: linear-gradient(180deg, #5a5762 0%, #35333b 45%, #232127 100%);
+      box-shadow:
+        0 0 0 3px var(--ap-well),
+        0 3px 0 #0f0e13,
+        0 6px 8px rgba(20, 8, 62, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.30);
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
       cursor: pointer;
@@ -387,8 +452,8 @@
       font-size: 9px;
       font-weight: 800;
       letter-spacing: 0.14em;
-      color: rgba(72, 52, 98, 0.9);
-      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+      color: var(--ap-ink);
+      text-shadow: 0 1px 1px rgba(22, 10, 58, 0.75);
     }
 
     /* Classic Diagonal Speaker Grille Bottom-Right */
@@ -403,15 +468,14 @@
       grid-template-columns: repeat(6, 1fr);
       gap: 4px;
       pointer-events: none;
-      opacity: 0.78;
     }
     .gb-speaker span {
       display: block;
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: rgba(42, 32, 58, 0.72);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.22);
+      background: #150b34;
+      box-shadow: 0 1px 0 rgba(222, 210, 255, 0.50);
     }
     .gb-speaker span.sp-off { opacity: 0; }
 
@@ -419,7 +483,7 @@
     .gba-shoulders, .brand-gba { display: none; }
 
     html.gb-landscape body {
-      background: radial-gradient(circle at 50% 30%, #2a2458 0%, #14122c 70%, #0a0916 100%);
+      background: #0d091c;
     }
     html.gb-landscape #gb-shell {
       width: 100vw;
@@ -430,16 +494,12 @@
       padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(54px, calc(env(safe-area-inset-bottom) + 46px)) max(16px, env(safe-area-inset-left));
       border-radius: 34px;
       background:
-        radial-gradient(ellipse at 18% 12%, rgba(214, 204, 255, 0.28) 0%, transparent 42%),
-        radial-gradient(ellipse at 86% 90%, rgba(92, 72, 176, 0.22) 0%, transparent 46%),
-        linear-gradient(180deg, #7a68c4 0%, #5646a0 38%, #3d327c 100%);
-      border: 3px solid #2c2460;
-      box-shadow:
-        0 18px 48px rgba(0, 0, 0, 0.78),
-        inset 0 2px 3px rgba(232, 224, 255, 0.34),
-        inset 0 -5px 12px rgba(18, 12, 48, 0.55);
+        radial-gradient(ellipse at 50% 60%, rgba(196, 180, 255, 0.45) 0%, rgba(196, 180, 255, 0) 70%),
+        linear-gradient(180deg, #8673cd 0%, #6d58b8 55%, #55419c 100%);
+      border: 3px solid #7d69c6;
+      box-shadow: none;
     }
-    html.gb-landscape .gb-pcb { opacity: 0.08; }
+    html.gb-landscape .gb-plastic::after { border-radius: 26px; }
     html.gb-landscape .gba-shoulders {
       display: flex;
       position: absolute;
@@ -454,14 +514,14 @@
       pointer-events: auto;
       width: min(92px, 18vw);
       height: 22px;
-      border: 1px solid rgba(40, 34, 72, 0.9);
-      background: linear-gradient(180deg, #4a4468 0%, #2a2644 100%);
-      color: #d7d2ea;
+      border: 1px solid #0f0e13;
+      background: linear-gradient(180deg, #5a5762 0%, #35333b 45%, #232127 100%);
+      color: #dcd8e6;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       font-size: 11px;
       font-weight: 900;
       letter-spacing: 0.12em;
-      box-shadow: 0 3px 0 #161228, inset 0 1px 1px rgba(255,255,255,0.18);
+      box-shadow: 0 0 0 3px var(--ap-well), 0 3px 0 #0f0e13, inset 0 1px 1px rgba(255,255,255,0.30);
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
       cursor: pointer;
@@ -471,7 +531,7 @@
     .gba-shoulder.pressed {
       transform: translateY(2px);
       filter: brightness(1.18);
-      box-shadow: 0 1px 0 #161228, 0 0 10px rgba(196, 184, 255, 0.45);
+      box-shadow: 0 0 0 3px var(--ap-well), 0 1px 0 #0f0e13, 0 0 10px rgba(196, 184, 255, 0.45);
     }
     html.gb-landscape .gb-screen-block {
       order: 2;
@@ -482,12 +542,7 @@
       max-height: calc(100dvh - 128px);
       padding: 6px 10px 8px;
       margin-bottom: 0;
-      background: linear-gradient(180deg, #3a3a46 0%, #1c1c24 100%);
-      border: 2px solid #111118;
       border-radius: 10px;
-      box-shadow:
-        inset 0 3px 8px rgba(0, 0, 0, 0.72),
-        0 2px 0 rgba(220, 214, 255, 0.16);
     }
     html.gb-landscape .gb-bezel-top { margin-bottom: 4px; font-size: 7px; color: #b7b3c8; }
     html.gb-landscape .gb-led {
@@ -503,10 +558,8 @@
       min-width: 96px;
       height: 22px;
       padding: 0 14px;
-      border-color: #2a2158;
-      background: linear-gradient(180deg, #4a3d86 0%, #342864 100%);
     }
-    html.gb-landscape .nontendo-logo span { font-size: 11px; color: #1c1438; }
+    html.gb-landscape .nontendo-logo span { font-size: 11px; }
     html.gb-landscape .brand-gbc,
     html.gb-landscape .gb-color-word { display: none; }
     html.gb-landscape .brand-gba { display: inline; }
@@ -529,14 +582,11 @@
       pointer-events: auto;
       width: 118px;
       height: 118px;
-      filter: drop-shadow(0 5px 7px rgba(10, 8, 22, 0.7)) grayscale(0.55) brightness(0.72);
     }
     html.gb-landscape .gb-ab-cluster {
       pointer-events: auto;
       width: 164px;
       height: 100px;
-      background: rgba(18, 16, 28, 0.42);
-      border-color: rgba(210, 206, 230, 0.16);
       transform: rotate(-18deg);
       padding: 0 14px;
     }
@@ -544,13 +594,6 @@
       width: 48px;
       height: 48px;
       font-size: 17px;
-      color: #efeafc;
-      border-color: rgba(210, 206, 230, 0.28);
-      background: radial-gradient(circle at 32% 28%, #6a6878 0%, #3a3848 58%, #22202c 100%);
-      box-shadow:
-        0 4px 0 #121018,
-        0 7px 14px rgba(8, 6, 16, 0.62),
-        inset 0 2px 4px rgba(255, 255, 255, 0.22);
     }
     html.gb-landscape .gb-btn-ab.pressed {
       transform: rotate(18deg) translateY(3px);
@@ -580,24 +623,16 @@
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: radial-gradient(circle at 32% 28%, #6a6878 0%, #2e2c3a 100%);
-      box-shadow: 0 2px 0 #121018, 0 4px 7px rgba(8, 6, 16, 0.5);
+      background: radial-gradient(circle at 36% 24%, #77747f 0%, #35333b 45%, #1b1a1f 100%);
     }
-    html.gb-landscape .gb-pill-label { color: rgba(226, 222, 240, 0.82); letter-spacing: 0.12em; }
+    html.gb-landscape .gb-pill-label { letter-spacing: 0.12em; }
     html.gb-landscape .gb-speaker {
       display: grid;
       right: max(18px, env(safe-area-inset-right));
       bottom: 18px;
       transform: none;
-      width: 28px;
-      height: 52px;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 3px;
-      opacity: 0.7;
-    }
-    html.gb-landscape .gb-speaker span {
-      background: #1a1628;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(210, 206, 230, 0.18);
+      width: 57px;
+      height: 37px;
     }
 
     /* Hidden iOS switch used to fire system haptics on button press */
@@ -621,7 +656,7 @@
         inset 0 2px 5px rgba(10, 10, 12, 0.45);
     }
     .gb-btn-pill.pressed {
-      box-shadow: 0 1px 0 #111114, 0 0 8px rgba(255, 255, 255, 0.22);
+      box-shadow: 0 0 0 3px var(--ap-well), 0 1px 0 #0f0e13, 0 0 8px rgba(255, 255, 255, 0.22);
     }
     html.gb-landscape #gb-shell {
       padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(54px, calc(env(safe-area-inset-bottom) + 46px)) max(16px, env(safe-area-inset-left));
@@ -682,91 +717,177 @@
       <button type="button" class="gba-shoulder gba-l" aria-label="L">L</button>
       <button type="button" class="gba-shoulder gba-r" aria-label="R">R</button>
     </div>
-    <!-- Game Boy Color-style internals visible through the clear Atomic Purple shell -->
-    <svg class="gb-pcb" viewBox="0 0 400 760" preserveAspectRatio="none" aria-hidden="true">
+    <!-- Shared drawing parts. Kept in an SVG that is always rendered (at zero size), because
+         some browsers drop gradients and filters that live inside a display:none SVG. -->
+    <svg id="gb-defs" width="0" height="0" style="position:absolute" aria-hidden="true">
       <defs>
-        <linearGradient id="pcbBoard" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1d6a45"/>
-          <stop offset="100%" stop-color="#134832"/>
+        <!-- Looking through frosted violet plastic: slightly soft, and tinted by it -->
+        <filter id="gbSee" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+          <feGaussianBlur stdDeviation="1"/>
+          <feColorMatrix values="0.72 0.12 0.00 0 0.07
+                                 0.10 0.50 0.02 0 0.02
+                                 0.05 0.14 0.68 0 0.15
+                                 0    0    0    1 0"/>
+        </filter>
+        <linearGradient id="gbBoard" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3a8a69"/><stop offset="1" stop-color="#2a6d54"/>
         </linearGradient>
+        <linearGradient id="gbCase" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a9a1cc"/><stop offset="0.90" stop-color="#b9b1da"/><stop offset="0.965" stop-color="#d9d2f2"/><stop offset="1" stop-color="#8f86bb"/>
+        </linearGradient>
+        <linearGradient id="gbSteel" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e2e2ea"/><stop offset="0.45" stop-color="#a5a5b3"/><stop offset="0.6" stop-color="#c9c9d4"/><stop offset="1" stop-color="#838392"/>
+        </linearGradient>
+        <linearGradient id="gbRibbon" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5e4630"/><stop offset="0.5" stop-color="#94714b"/><stop offset="1" stop-color="#6f5438"/>
+        </linearGradient>
+        <linearGradient id="gbSheen">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.62" stop-color="#fff" stop-opacity="0.05"/>
+          <stop offset="0.74" stop-color="#fff" stop-opacity="0.10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="gbPost" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#1c0f48" stop-opacity="0.85"/><stop offset="0.40" stop-color="#2a1866" stop-opacity="0.75"/>
+          <stop offset="0.46" stop-color="#e4dbff" stop-opacity="0.60"/><stop offset="0.60" stop-color="#b9a6f4" stop-opacity="0.30"/>
+          <stop offset="0.88" stop-color="#b9a6f4" stop-opacity="0.22"/><stop offset="0.94" stop-color="#efe9ff" stop-opacity="0.60"/>
+          <stop offset="1" stop-color="#efe9ff" stop-opacity="0"/>
+        </radialGradient>
+
+        <g id="gbPostIn"><circle r="13" fill="#cfcbe2"/><circle r="6" fill="#4b4660"/></g>
+        <g id="gbChip">
+          <path d="M5 -5 v5 M12.5 -5 v5 M20 -5 v5 M27.5 -5 v5 M35 -5 v5 M42.5 -5 v5 M50 -5 v5 M57.5 -5 v5 M5 40 v5 M12.5 40 v5 M20 40 v5 M27.5 40 v5 M35 40 v5 M42.5 40 v5 M50 40 v5 M57.5 40 v5" stroke="#d5d5de" stroke-width="2.6" fill="none"/>
+          <rect x="2" y="4" width="64" height="42" rx="4" fill="#0d1f1a" opacity="0.45"/><rect width="62" height="40" rx="2" fill="#17161d"/><path d="M2 1.5 H60" stroke="#6a6878" stroke-width="2"/><circle cx="7" cy="33" r="2.4" fill="#3a3844"/>
+        </g>
+        <g id="gbCpu">
+          <path d="M8 -5 v5 M15.1 -5 v5 M22.2 -5 v5 M29.3 -5 v5 M36.4 -5 v5 M43.5 -5 v5 M50.6 -5 v5 M57.7 -5 v5 M64.8 -5 v5 M71.9 -5 v5 M8 80 v5 M15.1 80 v5 M22.2 80 v5 M29.3 80 v5 M36.4 80 v5 M43.5 80 v5 M50.6 80 v5 M57.7 80 v5 M64.8 80 v5 M71.9 80 v5 M-5 8 h5 M-5 15.1 h5 M-5 22.2 h5 M-5 29.3 h5 M-5 36.4 h5 M-5 43.5 h5 M-5 50.6 h5 M-5 57.7 h5 M-5 64.8 h5 M-5 71.9 h5 M80 8 h5 M80 15.1 h5 M80 22.2 h5 M80 29.3 h5 M80 36.4 h5 M80 43.5 h5 M80 50.6 h5 M80 57.7 h5 M80 64.8 h5 M80 71.9 h5" stroke="#d5d5de" stroke-width="2.4" fill="none"/>
+          <rect x="2" y="5" width="82" height="82" rx="5" fill="#0d1f1a" opacity="0.45"/><rect width="80" height="80" rx="3" fill="#17161d"/><path d="M2 1.5 H78" stroke="#6a6878" stroke-width="2"/><rect x="14" y="14" width="52" height="52" rx="2" fill="#282631"/><circle cx="9" cy="71" r="2.8" fill="#45424f"/>
+        </g>
+        <g id="gbCan"><circle cx="2" cy="4" r="11" fill="#0d1f1a" opacity="0.45"/><circle r="10.5" fill="#8d8c9c"/><circle r="8.5" fill="#dcdce6"/><path d="M-5 0 H5 M0 -5 V5" stroke="#8d8c9c" stroke-width="1.6"/></g>
+        <g id="gbBits">
+          <g fill="#15151b"><rect width="7" height="11"/><rect x="13" width="7" height="11"/><rect x="26" width="7" height="11"/></g>
+          <path d="M0 1 h7 M13 1 h7 M26 1 h7 M0 10 h7 M13 10 h7 M26 10 h7" stroke="#dcdce4" stroke-width="2"/>
+          <g fill="#c49a68"><rect x="41" width="7" height="11"/><rect x="54" width="7" height="11"/></g>
+        </g>
+        <g id="gbPad"><circle r="21" fill="#184a39"/><circle r="17" fill="#26242d"/><path d="M-17 0 H17" stroke="#6f6c7c" stroke-width="2.4"/></g>
+        <g id="gbSpk"><circle r="38" fill="url(#gbSteel)"/><circle r="33" fill="#24222b"/><circle r="22" fill="#35323e"/><circle r="11" fill="#4c4958"/></g>
       </defs>
-      <!-- Main board, cartridge throat, and lower battery bay -->
-      <path d="M48 118 H352 Q368 118 368 134 V690 Q368 712 346 712 H54 Q32 712 32 690 V134 Q32 118 48 118 Z"
-            fill="url(#pcbBoard)" stroke="#0d3a28" stroke-width="2" opacity="0.48"/>
-      <rect x="92" y="128" width="216" height="28" rx="3" fill="#1a1a1e" stroke="#c9a227" stroke-width="1.2"/>
-      <g fill="#d4b24a">
-        <rect x="100" y="134" width="6" height="16" rx="1"/><rect x="112" y="134" width="6" height="16" rx="1"/>
-        <rect x="124" y="134" width="6" height="16" rx="1"/><rect x="136" y="134" width="6" height="16" rx="1"/>
-        <rect x="148" y="134" width="6" height="16" rx="1"/><rect x="160" y="134" width="6" height="16" rx="1"/>
-        <rect x="172" y="134" width="6" height="16" rx="1"/><rect x="184" y="134" width="6" height="16" rx="1"/>
-        <rect x="196" y="134" width="6" height="16" rx="1"/><rect x="208" y="134" width="6" height="16" rx="1"/>
-        <rect x="220" y="134" width="6" height="16" rx="1"/><rect x="232" y="134" width="6" height="16" rx="1"/>
-        <rect x="244" y="134" width="6" height="16" rx="1"/><rect x="256" y="134" width="6" height="16" rx="1"/>
-        <rect x="268" y="134" width="6" height="16" rx="1"/><rect x="280" y="134" width="6" height="16" rx="1"/>
-        <rect x="292" y="134" width="6" height="16" rx="1"/>
+    </svg>
+    <!-- Portrait: bottom-anchored, so the contacts sit under the D-pad and the A / B buttons -->
+    <svg class="gb-pcb gb-only-port" viewBox="0 0 400 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g filter="url(#gbSee)">
+        <rect width="400" height="1000" fill="url(#gbCase)"/>
+        <!-- Ribs on the back half of the case, below the board -->
+        <path d="M0 934 H300 M0 958 H296 M0 982 H300" stroke="#7d74a8" stroke-width="4"/>
+        <!-- Main board with a bite taken out for the speaker -->
+        <path d="M14 40 H386 V884 A56 56 0 0 0 296 916 H28 L14 902 Z" fill="#4d4574" opacity="0.6" transform="translate(2 6)"/>
+        <path d="M14 40 H386 V884 A56 56 0 0 0 296 916 H28 L14 902 Z" fill="url(#gbBoard)"/>
+        <path d="M14 40 H386 V884 A56 56 0 0 0 296 916 H28 L14 902 Z" fill="none" stroke="#69b592" stroke-width="2.5"/>
+        <!-- Copper under the solder mask -->
+        <g fill="none" stroke="#6cbd99" stroke-width="2.2">
+          <path d="M150 560 V600 L126 624 V740 M158 560 V604 L134 628 V744 M166 560 V608 L142 632 V752 L128 766"/>
+          <path d="M242 606 H262 L276 592 M242 614 H266 L280 600 M242 622 H270 L284 608"/>
+          <path d="M204 660 V694 L236 726 V800 M212 660 V690 L244 722 V790 M220 660 V686 L252 718 V770 M228 660 V682 L290 744 V770"/>
+          <path d="M182 660 V760 L200 778 V906 M174 660 V764 L192 782 V906"/>
+          <path d="M30 560 V700 L48 718 M38 560 V696 L60 718 M370 660 V760 L352 778"/>
+          <path d="M112 894 H210 L224 880 H290"/>
+        </g>
+        <path d="M22 772 H34 V850 H22 Z M206 820 H222 V872 H206 Z" fill="#3f9070"/>
+        <!-- Display module: metal frame behind the screen and its ribbon cable -->
+        <rect x="26" y="60" width="348" height="402" rx="6" fill="url(#gbSteel)"/>
+        <path d="M112 462 H288 V492 L262 518 V548 H138 V518 L112 492 Z" fill="url(#gbRibbon)"/>
+        <path d="M128 466 V488 L152 512 V546 M146 466 V484 L168 508 V546 M164 466 V546 M182 466 V546 M200 466 V546 M218 466 V546 M236 466 V546 M254 466 V484 L232 508 V546 M272 466 V488 L248 512 V546" fill="none" stroke="#54402b" stroke-width="2"/>
+        <rect x="130" y="542" width="140" height="15" rx="2" fill="#e8e4d8"/><rect x="130" y="551" width="140" height="6" fill="#36333f"/>
+        <!-- Chips, shield can, capacitors, crystal, small parts -->
+        <use href="#gbCpu" x="158" y="576"/>
+        <use href="#gbChip" x="50" y="584"/>
+        <rect x="286" y="580" width="78" height="62" rx="3" fill="url(#gbSteel)"/>
+        <g fill="#6d6a7c"><circle cx="300" cy="594" r="2.6"/><circle cx="325" cy="594" r="2.6"/><circle cx="350" cy="594" r="2.6"/><circle cx="300" cy="628" r="2.6"/><circle cx="325" cy="628" r="2.6"/><circle cx="350" cy="628" r="2.6"/></g>
+        <rect x="60" y="650" width="38" height="14" rx="7" fill="url(#gbSteel)"/>
+        <use href="#gbCan" x="282" y="672"/><use href="#gbCan" x="308" y="672"/>
+        <use href="#gbBits" x="56" y="680"/><use href="#gbBits" x="262" y="700"/>
+        <use href="#gbBits" x="118" y="886"/>
+        <!-- Rubber pads and carbon contacts under the buttons -->
+        <rect x="18" y="771" width="134" height="134" rx="30" fill="#c9c6d6" opacity="0.50"/>
+        <use href="#gbPad" x="85" y="792"/><use href="#gbPad" x="85" y="884"/><use href="#gbPad" x="39" y="838"/><use href="#gbPad" x="131" y="838"/>
+        <path d="M232 880 L354 826" stroke="#c9c6d6" stroke-width="66" stroke-linecap="round" opacity="0.50"/>
+        <use href="#gbPad" x="250" y="866"/><use href="#gbPad" x="336" y="830"/>
+        <g fill="#26242d"><rect x="-22" y="-7" width="44" height="14" rx="7" transform="translate(164 938) rotate(-22)"/><rect x="-22" y="-7" width="44" height="14" rx="7" transform="translate(232 938) rotate(-22)"/></g>
+        <!-- Speaker and its two wires -->
+        <path d="M312 946 C282 938 270 914 286 898" fill="none" stroke="#c8434e" stroke-width="4"/>
+        <path d="M312 958 C272 950 256 922 272 900" fill="none" stroke="#1d1b24" stroke-width="4"/>
+        <use href="#gbSpk" x="348" y="952"/>
+        <use href="#gbPostIn" x="30" y="746"/><use href="#gbPostIn" x="372" y="714"/><use href="#gbPostIn" x="30" y="962"/>
       </g>
-      <!-- CPU with pin rows -->
-      <rect x="146" y="292" width="108" height="108" rx="4" fill="#16161a" stroke="#2a2a30" stroke-width="1.5"/>
-      <rect x="168" y="318" width="64" height="56" rx="2" fill="#222228"/>
-      <circle cx="158" cy="304" r="3" fill="#c9a227"/>
-      <g fill="#c9a227">
-        <rect x="150" y="286" width="5" height="8"/><rect x="160" y="286" width="5" height="8"/><rect x="170" y="286" width="5" height="8"/><rect x="180" y="286" width="5" height="8"/><rect x="190" y="286" width="5" height="8"/><rect x="200" y="286" width="5" height="8"/><rect x="210" y="286" width="5" height="8"/><rect x="220" y="286" width="5" height="8"/><rect x="230" y="286" width="5" height="8"/><rect x="240" y="286" width="5" height="8"/>
-        <rect x="150" y="398" width="5" height="8"/><rect x="160" y="398" width="5" height="8"/><rect x="170" y="398" width="5" height="8"/><rect x="180" y="398" width="5" height="8"/><rect x="190" y="398" width="5" height="8"/><rect x="200" y="398" width="5" height="8"/><rect x="210" y="398" width="5" height="8"/><rect x="220" y="398" width="5" height="8"/><rect x="230" y="398" width="5" height="8"/><rect x="240" y="398" width="5" height="8"/>
-        <rect x="140" y="300" width="8" height="5"/><rect x="140" y="312" width="8" height="5"/><rect x="140" y="324" width="8" height="5"/><rect x="140" y="336" width="8" height="5"/><rect x="140" y="348" width="8" height="5"/><rect x="140" y="360" width="8" height="5"/><rect x="140" y="372" width="8" height="5"/><rect x="140" y="384" width="8" height="5"/>
-        <rect x="252" y="300" width="8" height="5"/><rect x="252" y="312" width="8" height="5"/><rect x="252" y="324" width="8" height="5"/><rect x="252" y="336" width="8" height="5"/><rect x="252" y="348" width="8" height="5"/><rect x="252" y="360" width="8" height="5"/><rect x="252" y="372" width="8" height="5"/><rect x="252" y="384" width="8" height="5"/>
+    </svg>
+    <!-- Landscape: the same parts at a fixed size, pinned to the corners of the shell, so they
+         stay under the buttons whatever the width. Each inner <svg> is one corner's origin. -->
+    <svg class="gb-pcb gb-only-land" aria-hidden="true">
+      <g filter="url(#gbSee)">
+        <rect width="100%" height="100%" fill="url(#gbCase)"/>
+        <rect y="12" width="100%" height="4" fill="#7d74a8"/>
+        <rect y="34" width="100%" height="100%" fill="url(#gbBoard)"/>
+        <rect y="33" width="100%" height="2.5" fill="#69b592"/>
+        <!-- Long runs of copper down both sides -->
+        <g fill="#6cbd99"><rect x="26" y="50" width="2.2" height="100%"/><rect x="34" y="50" width="2.2" height="100%"/><rect x="150" y="170" width="2.2" height="100%"/><rect x="158" y="190" width="2.2" height="100%"/></g>
+        <!-- Top left -->
+        <svg overflow="visible">
+          <g fill="none" stroke="#6cbd99" stroke-width="2.2">
+            <path d="M112 74 H176 L196 94 H300 M112 82 H172 L192 102 H300 M112 90 H168 L188 110 H300"/>
+            <path d="M84 116 V176 L98 190 V230 M76 116 V180 L90 194 V230"/>
+          </g>
+          <use href="#gbChip" x="50" y="66"/><use href="#gbBits" x="46" y="138"/>
+          <rect x="172" y="130" width="78" height="62" rx="4" fill="#0d1f1a" opacity="0.45"/><rect x="170" y="126" width="78" height="62" rx="3" fill="url(#gbSteel)"/>
+          <g fill="#6d6a7c"><circle cx="184" cy="140" r="2.6"/><circle cx="209" cy="140" r="2.6"/><circle cx="234" cy="140" r="2.6"/><circle cx="184" cy="174" r="2.6"/><circle cx="209" cy="174" r="2.6"/><circle cx="234" cy="174" r="2.6"/></g>
+        </svg>
+        <!-- Top right -->
+        <svg x="100%" overflow="visible">
+          <g fill="none" stroke="#6cbd99" stroke-width="2.2">
+            <path d="M-300 92 H-250 L-234 76 H-200 M-300 100 H-246 L-230 84 H-200 M-300 108 H-242 L-226 92 H-200"/>
+            <path d="M-176 160 V200 L-154 222 V290 M-168 160 V196 L-136 228 V290 M-160 160 V192 L-106 220"/>
+          </g>
+          <use href="#gbCpu" x="-200" y="70"/>
+          <use href="#gbCan" x="-88" y="86"/><use href="#gbCan" x="-60" y="86"/>
+          <rect x="-94" y="112" width="38" height="14" rx="7" fill="url(#gbSteel)"/>
+          <use href="#gbBits" x="-94" y="142"/><use href="#gbBits" x="-246" y="196"/>
+        </svg>
+        <!-- The case showing round the board, then the ribbon cable coming out from under the screen -->
+        <rect width="14" height="100%" fill="#b9b1da"/><rect x="13" y="34" width="2.5" height="100%" fill="#69b592"/>
+        <svg x="100%" overflow="visible"><rect x="-14" width="14" height="100%" fill="#b9b1da"/><rect x="-15.5" y="34" width="2.5" height="100%" fill="#69b592"/></svg>
+        <svg y="100%" overflow="visible">
+          <rect y="-30" width="100%" height="30" fill="#c6bfe4"/><rect y="-31" width="100%" height="2.5" fill="#69b592"/><rect y="-14" width="100%" height="4" fill="#7d74a8"/>
+        </svg>
+        <svg x="50%" y="100%" overflow="visible">
+          <path d="M-100 -104 H100 V-74 L80 -58 H-80 L-100 -74 Z" fill="url(#gbRibbon)"/>
+          <path d="M-84 -104 V-70 M-56 -104 V-60 M-28 -104 V-60 M0 -104 V-60 M28 -104 V-60 M56 -104 V-60 M84 -104 V-70" stroke="#54402b" stroke-width="2"/>
+        </svg>
+        <!-- Bottom left: pads under the D-pad -->
+        <svg y="100%" overflow="visible">
+          <use href="#gbBits" x="168" y="-92"/>
+          <rect x="10" y="-196" width="136" height="136" rx="30" fill="#c9c6d6" opacity="0.50"/>
+          <use href="#gbPad" x="78" y="-174"/><use href="#gbPad" x="78" y="-82"/><use href="#gbPad" x="32" y="-128"/><use href="#gbPad" x="124" y="-128"/>
+          <use href="#gbPostIn" x="30" y="-30"/><use href="#gbPostIn" x="178" y="-50"/>
+        </svg>
+        <!-- Bottom right: pads under A / B, and the speaker -->
+        <svg x="100%" y="100%" overflow="visible">
+          <circle cx="-44" cy="-36" r="52" fill="#c6bfe4"/>
+          <path d="M-150 -102 L-58 -132" stroke="#c9c6d6" stroke-width="66" stroke-linecap="round" opacity="0.50"/>
+          <use href="#gbPad" x="-144" y="-104"/><use href="#gbPad" x="-62" y="-131"/>
+          <path d="M-80 -42 C-106 -44 -116 -56 -104 -68" fill="none" stroke="#c8434e" stroke-width="4"/>
+          <path d="M-80 -32 C-114 -32 -130 -54 -118 -68" fill="none" stroke="#1d1b24" stroke-width="4"/>
+          <use href="#gbSpk" x="-44" y="-36"/>
+          <use href="#gbPostIn" x="-192" y="-38"/>
+        </svg>
       </g>
-      <!-- RAM, amp, crystal, regulator -->
-      <rect x="48" y="304" width="72" height="86" rx="3" fill="#17171c" stroke="#2c2c34" stroke-width="1.2"/>
-      <rect x="280" y="308" width="70" height="52" rx="3" fill="#17171c" stroke="#2c2c34" stroke-width="1.2"/>
-      <rect x="286" y="372" width="58" height="22" rx="2" fill="#2a2418" stroke="#c9a227" stroke-width="1"/>
-      <rect x="54" y="408" width="46" height="18" rx="2" fill="#1e1e24" stroke="#8aa0b8" stroke-width="1"/>
-      <!-- Coin cell, electrolytics, crystal -->
-      <circle cx="318" cy="448" r="26" fill="#2a2418" stroke="#d4b24a" stroke-width="2"/>
-      <circle cx="318" cy="448" r="16" fill="#3a3428" stroke="#f0d78a" stroke-width="1.2"/>
-      <text x="318" y="452" text-anchor="middle" font-size="8" fill="#f0d78a" font-family="sans-serif">CR</text>
-      <rect x="58" y="448" width="16" height="28" rx="7" fill="#1a2740" stroke="#7ea0c8" stroke-width="1.2"/>
-      <rect x="82" y="456" width="14" height="24" rx="6" fill="#1a2740" stroke="#7ea0c8" stroke-width="1.2"/>
-      <rect x="108" y="462" width="12" height="20" rx="5" fill="#3a1a1a" stroke="#c87878" stroke-width="1.1"/>
-      <!-- Copper traces -->
-      <g fill="none" stroke="#d4b24a" stroke-width="1.6" opacity="0.9">
-        <path d="M146 292 V250 H92 V168 M168 292 V236 H120 V168 M190 292 V220 H250 V168 M212 292 V248 H308 V168"/>
-        <path d="M146 330 H120 M146 348 H120 M146 366 H120 M254 324 H280 M254 342 H280"/>
-        <path d="M168 406 V470 H92 V560 M190 406 V510 H230 V620 M214 406 V488 H292 V560"/>
-        <path d="M56 520 H140 V680 M250 500 H348 V640"/>
-        <path d="M70 400 V448 M96 400 V456 M318 474 V530 H280"/>
-        <path d="M48 250 H80 V210 M320 250 H350 V210"/>
-      </g>
-      <g fill="none" stroke="#7dba96" stroke-width="1.1" opacity="0.7">
-        <path d="M60 280 H130 M270 280 H350 M60 620 H150 M250 660 H350"/>
-        <path d="M200 420 V470 M220 420 V500"/>
-      </g>
-      <!-- Button contact pads -->
-      <g fill="#1a1a1e" stroke="#d4b24a" stroke-width="1.4">
-        <circle cx="92" cy="548" r="16"/><circle cx="92" cy="604" r="16"/>
-        <circle cx="64" cy="576" r="16"/><circle cx="120" cy="576" r="16"/>
-        <circle cx="92" cy="576" r="10"/>
-        <circle cx="268" cy="590" r="18"/><circle cx="318" cy="562" r="18"/>
-        <rect x="156" y="668" width="36" height="14" rx="7"/>
-        <rect x="208" y="668" width="36" height="14" rx="7"/>
-      </g>
-      <!-- AA battery contacts and speaker magnet -->
-      <rect x="46" y="628" width="28" height="58" rx="4" fill="#2a2418" stroke="#c9a227" stroke-width="1.2"/>
-      <rect x="78" y="628" width="28" height="58" rx="4" fill="#2a2418" stroke="#c9a227" stroke-width="1.2"/>
-      <circle cx="322" cy="668" r="34" fill="#2a2a30" stroke="#8a8a92" stroke-width="2"/>
-      <circle cx="322" cy="668" r="18" fill="#1a1a1e" stroke="#c9a227" stroke-width="1.2"/>
-      <circle cx="322" cy="668" r="6" fill="#3a3a42"/>
-      <!-- Vias and screw bosses -->
-      <g fill="#f0d78a">
-        <circle cx="92" cy="168" r="2.4"/><circle cx="120" cy="168" r="2.4"/><circle cx="250" cy="168" r="2.4"/><circle cx="308" cy="168" r="2.4"/>
-        <circle cx="92" cy="560" r="2.4"/><circle cx="230" cy="620" r="2.4"/><circle cx="292" cy="560" r="2.4"/>
-        <circle cx="140" cy="680" r="2.4"/><circle cx="348" cy="640" r="2.4"/>
-      </g>
-      <g fill="none" stroke="#d8c8ee" stroke-width="2.6" opacity="0.85">
-        <circle cx="36" cy="36" r="10"/><circle cx="364" cy="36" r="10"/>
-        <circle cx="36" cy="724" r="10"/><circle cx="364" cy="724" r="10"/>
-        <circle cx="78" cy="500" r="11"/><circle cx="150" cy="530" r="8"/>
-        <circle cx="258" cy="500" r="8"/><circle cx="340" cy="530" r="11"/>
-      </g>
+    </svg>
+    <div class="gb-plastic" aria-hidden="true"></div>
+    <svg class="gb-mould gb-only-port" viewBox="0 0 400 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect x="560" width="190" height="1000" transform="skewX(-30)" fill="url(#gbSheen)"/>
+      <g fill="url(#gbPost)"><circle cx="30" cy="746" r="13"/><circle cx="372" cy="714" r="13"/><circle cx="30" cy="962" r="13"/></g>
+    </svg>
+    <svg class="gb-mould gb-only-land" aria-hidden="true">
+      <rect x="170" width="130" height="100%" transform="skewX(-24)" fill="url(#gbSheen)"/>
+      <svg x="100%" overflow="visible"><rect x="-60" width="120" height="100%" transform="skewX(-24)" fill="url(#gbSheen)"/></svg>
+      <svg y="100%" overflow="visible"><g fill="url(#gbPost)"><circle cx="30" cy="-30" r="13"/><circle cx="178" cy="-50" r="13"/></g></svg>
+      <svg x="100%" y="100%" overflow="visible"><g fill="url(#gbPost)"><circle cx="-192" cy="-38" r="13"/></g></svg>
     </svg>
 
     <div class="gb-screen-block">
@@ -794,23 +915,37 @@
           <svg viewBox="0 0 120 120">
             <defs>
               <linearGradient id="dpadGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#4a4a50" stop-opacity="0.98"/>
-                <stop offset="100%" stop-color="#1c1c22" stop-opacity="0.99"/>
+                <stop offset="0%" stop-color="#4b4852"/>
+                <stop offset="55%" stop-color="#312f37"/>
+                <stop offset="100%" stop-color="#232127"/>
               </linearGradient>
+              <radialGradient id="dpadDimple" cx="50%" cy="38%" r="62%">
+                <stop offset="0%" stop-color="#1d1b21"/>
+                <stop offset="70%" stop-color="#2c2a31"/>
+                <stop offset="100%" stop-color="#45424c"/>
+              </radialGradient>
             </defs>
-            <path d="M42 6 H78 V42 H114 V78 H78 V114 H42 V78 H6 V42 H42 Z"
-                  fill="url(#dpadGrad)" stroke="rgba(20,20,24,0.7)" stroke-width="2" stroke-linejoin="round"/>
+            <!-- Soft shadow in the dish, then the side of the cross, then its face -->
+            <g fill="#160a3c">
+              <path opacity="0.16" d="M42 10 H78 V46 H114 V82 H78 V118 H42 V82 H6 V46 H42 Z" stroke="#160a3c" stroke-width="9" stroke-linejoin="round"/>
+              <path opacity="0.22" d="M42 10 H78 V46 H114 V82 H78 V118 H42 V82 H6 V46 H42 Z" stroke="#160a3c" stroke-width="4" stroke-linejoin="round"/>
+            </g>
+            <path d="M42 10 H78 V46 H114 V81 H78 V117 H42 V81 H6 V46 H42 Z" fill="#0f0e13" stroke="#0f0e13" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M42 6 H78 V42 H114 V77 H78 V113 H42 V77 H6 V42 H42 Z"
+                  fill="url(#dpadGrad)" stroke="#1a191e" stroke-width="2" stroke-linejoin="round"/>
+            <!-- Light on the top edges -->
+            <path d="M43 7.6 H77 M7.6 43.6 H42 M78 43.6 H112.4" fill="none" stroke="#fff" stroke-opacity="0.30" stroke-width="1.2" stroke-linecap="round"/>
             <!-- Directional press highlights -->
             <rect class="d-hl u" x="45" y="9" width="30" height="32" rx="4" fill="#d8c2ff"/>
-            <rect class="d-hl d" x="45" y="79" width="30" height="32" rx="4" fill="#d8c2ff"/>
+            <rect class="d-hl d" x="45" y="78" width="30" height="32" rx="4" fill="#d8c2ff"/>
             <rect class="d-hl l" x="9" y="45" width="32" height="30" rx="4" fill="#d8c2ff"/>
             <rect class="d-hl r" x="79" y="45" width="32" height="30" rx="4" fill="#d8c2ff"/>
-            <!-- Subtle arrows & center pivot dimple -->
-            <polygon points="60,15 53,27 67,27" fill="rgba(220,202,255,0.35)"/>
-            <polygon points="60,105 53,93 67,93" fill="rgba(220,202,255,0.35)"/>
-            <polygon points="15,60 27,53 27,67" fill="rgba(220,202,255,0.35)"/>
-            <polygon points="105,60 93,53 93,67" fill="rgba(220,202,255,0.35)"/>
-            <circle cx="60" cy="60" r="12" fill="rgba(16,8,38,0.55)" stroke="rgba(200,178,255,0.18)" stroke-width="1.5"/>
+            <!-- Grip lines pressed into each arm, and the thumb dimple -->
+            <g fill="none" stroke-linecap="round" stroke-width="2.4">
+              <path stroke="#17161b" d="M50 16 H70 M50 22 H70 M50 28 H70 M50 91 H70 M50 97 H70 M50 103 H70 M16 50 V69 M22 50 V69 M28 50 V69 M92 50 V69 M98 50 V69 M104 50 V69"/>
+              <path stroke="#fff" stroke-opacity="0.13" stroke-width="1" d="M50 17.8 H70 M50 23.8 H70 M50 29.8 H70 M50 92.8 H70 M50 98.8 H70 M50 104.8 H70"/>
+            </g>
+            <circle cx="60" cy="59.5" r="13" fill="url(#dpadDimple)"/>
           </svg>
         </div>
 
