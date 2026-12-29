@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a1d4f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>POKéMON RED — Pixel Art Remake</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0d0f18;
+      color: #e6e9f2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ---- DEFAULT DESKTOP STAGE ---- */
+    #gb-shell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .gb-pcb, .gb-bezel-top, .gb-bezel-brand, #gb-controls { display: none; }
+
+    #stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: linear-gradient(180deg, #1b1f30 0%, #111420 100%);
+      border: 3px solid #2e3652;
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    canvas#game {
+      display: block;
+      background: #000;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 2px solid #080a10;
+      touch-action: none;
+    }
+    #hud-bar {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: #9aa4c2;
+      align-items: center;
+      justify-content: center;
+    }
+    #hud-bar kbd {
+      background: #1e2438;
+      border: 1px solid #394466;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: #f3f6ff;
+      font-size: 11px;
+    }
+    #hud-bar button {
+      background: #232a42;
+      color: #e6e9f2;
+      border: 1px solid #3f4b70;
+      border-radius: 4px;
+      padding: 3px 9px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    #hud-bar button:hover { background: #2f3959; }
+
+    /* =====================================================================
+       ATOMIC PURPLE GAME BOY COLOR SHELL (MOBILE & OPTIONAL DESKTOP FRAME)
+       ===================================================================== */
+    html.gb-active body {
+      background: radial-gradient(circle at 50% 25%, #231642 0%, #100a21 75%, #090612 100%);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    html.gb-active #hud-bar { display: none; }
+
+    html.gb-active #gb-shell {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 22% 10%, rgba(206, 178, 255, 0.24) 0%, transparent 45%),
+        radial-gradient(ellipse at 82% 88%, rgba(164, 128, 245, 0.16) 0%, transparent 42%),
+        linear-gradient(155deg, rgba(114, 80, 198, 0.88) 0%, rgba(79, 51, 154, 0.92) 48%, rgba(54, 33, 114, 0.96) 100%);
+      border: 2px solid rgba(196, 168, 255, 0.38);
+      box-shadow:
+        0 22px 54px rgba(0, 0, 0, 0.78),
+        inset 0 2px 3px rgba(235, 220, 255, 0.32),
+        inset 0 -4px 10px rgba(22, 10, 52, 0.65),
+        inset 3px 0 8px rgba(175, 140, 255, 0.16),
+        inset -3px 0 8px rgba(32, 16, 74, 0.45);
+    }
+
+    /* Portrait Handheld Dimensions */
+    html.gb-portrait #gb-shell {
+      width: min(100vw, 440px);
+      height: min(100dvh, 880px);
+      padding: 14px 16px 18px;
+      border-radius: 22px 22px 62px 22px;
+      justify-content: flex-start;
+    }
+    @media (max-width: 450px) and (orientation: portrait) {
+      html.gb-portrait #gb-shell {
+        width: 100vw;
+        height: 100dvh;
+        border-radius: 0 0 46px 0;
+        border-left: 0; border-right: 0; border-top: 0;
+        padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+      }
+    }
+
+    /* Faint Internal PCB / Circuitry Visible Through Translucent Atomic Purple */
+    html.gb-active .gb-pcb {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.28;
+      mix-blend-mode: soft-light;
+      z-index: 0;
+    }
+
+    /* Dark Recessed Screen Bezel */
+    html.gb-active #stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      flex-direction: column;
+      padding: 10px 14px 10px;
+      background: linear-gradient(180deg, #252236 0%, #171424 100%);
+      border: 2px solid rgba(18, 12, 34, 0.9);
+      border-radius: 14px 14px 30px 14px;
+      box-shadow:
+        inset 0 3px 8px rgba(0, 0, 0, 0.72),
+        0 2px 0 rgba(210, 190, 255, 0.22);
+    }
+
+    html.gb-active .gb-bezel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      margin-bottom: 6px;
+      gap: 8px;
+      font-size: 8px;
+      letter-spacing: 0.12em;
+      color: #9e96bd;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+    }
+    .gb-led-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .gb-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff9999 0%, #ff2e3b 55%, #990814 100%);
+      box-shadow: 0 0 6px #ff3344, 0 0 11px rgba(255, 50, 70, 0.65);
+    }
+    .gb-bezel-stripes {
+      flex: 1;
+      height: 5px;
+      background: linear-gradient(180deg, #8b3a82 0%, #8b3a82 35%, transparent 35%, transparent 65%, #3a4f99 65%, #3a4f99 100%);
+      opacity: 0.75;
+      border-radius: 2px;
+    }
+    html.gb-active .gb-bezel-brand {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-style: italic;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      font-size: 11px;
+      color: #a9a2c9;
+    }
+    .gb-color-word span:nth-child(1) { color: #e84c5c; }
+    .gb-color-word span:nth-child(2) { color: #7e5ce6; }
+    .gb-color-word span:nth-child(3) { color: #54c96b; }
+    .gb-color-word span:nth-child(4) { color: #f2c94c; }
+    .gb-color-word span:nth-child(5) { color: #4db8e8; }
+
+    html.gb-active canvas#game {
+      border: 3px solid #090710;
+      border-radius: 3px;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06);
+    }
+
+    /* ---- CONTROLS DECK (PORTRAIT) ---- */
+    html.gb-active #gb-controls {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 100%;
+      flex: 1;
+      padding: 18px 6px 6px;
+    }
+    .gb-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 4px 4px;
+    }
+
+    /* Big Tactile Translucent Purple-Tinted D-Pad */
+    #gb-dpad {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+      filter: drop-shadow(0 5px 7px rgba(14, 6, 36, 0.65));
+    }
+    #gb-dpad svg { display: block; width: 100%; height: 100%; }
+    #gb-dpad .d-hl { opacity: 0; transition: opacity 0.05s; }
+    #gb-dpad.up .d-hl.u,
+    #gb-dpad.down .d-hl.d,
+    #gb-dpad.left .d-hl.l,
+    #gb-dpad.right .d-hl.r { opacity: 0.42; }
+
+    /* Angled Round A & B Buttons (Atomic Purple Tinted) */
+    .gb-ab-cluster {
+      position: relative;
+      width: 138px;
+      height: 112px;
+      background: rgba(34, 18, 76, 0.38);
+      border: 1px solid rgba(196, 170, 255, 0.16);
+      border-radius: 56px;
+      transform: rotate(-24deg);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 10px;
+      box-shadow: inset 0 3px 8px rgba(12, 5, 32, 0.62);
+    }
+    .gb-btn-ab {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 1px solid rgba(220, 198, 255, 0.38);
+      background: radial-gradient(circle at 32% 28%, rgba(162, 118, 240, 0.92) 0%, rgba(102, 58, 182, 0.95) 58%, rgba(62, 30, 124, 0.98) 100%);
+      color: #f3ebff;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 19px;
+      font-weight: 900;
+      text-shadow: 0 1px 2px rgba(24, 8, 56, 0.8);
+      box-shadow:
+        0 4px 0 #2b1457,
+        0 7px 14px rgba(10, 4, 28, 0.62),
+        inset 0 2px 4px rgba(245, 232, 255, 0.38);
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+      transform: rotate(24deg);
+      transition: transform 0.04s, box-shadow 0.04s;
+    }
+    .gb-btn-ab.pressed {
+      transform: rotate(24deg) translateY(3px);
+      background: radial-gradient(circle at 35% 35%, rgba(186, 146, 255, 0.98) 0%, rgba(118, 72, 204, 0.98) 65%, rgba(72, 36, 140, 1) 100%);
+      box-shadow:
+        0 1px 0 #2b1457,
+        0 3px 6px rgba(10, 4, 28, 0.55),
+        inset 0 2px 5px rgba(20, 8, 48, 0.45);
+    }
+
+    /* Bottom Row: Angled SELECT / START Pills + Speaker Grille (NO HITS counter) */
+    .gb-bottom-row {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      width: 100%;
+      padding-bottom: 6px;
+      min-height: 68px;
+    }
+    .gb-meta-pills {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 10px;
+    }
+    .gb-pill-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transform: rotate(-22deg);
+    }
+    .gb-btn-pill {
+      width: 52px;
+      height: 17px;
+      border-radius: 9px;
+      border: 1px solid rgba(208, 188, 255, 0.34);
+      background: linear-gradient(180deg, rgba(132, 108, 192, 0.92) 0%, rgba(76, 56, 130, 0.96) 100%);
+      box-shadow: 0 3px 0 #231347, 0 5px 8px rgba(8, 3, 24, 0.5), inset 0 1px 2px rgba(240, 228, 255, 0.35);
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+    }
+    .gb-btn-pill.pressed {
+      transform: translateY(2px);
+      filter: brightness(1.22);
+      box-shadow: 0 1px 0 #231347, 0 2px 4px rgba(8, 3, 24, 0.45);
+    }
+    .gb-pill-label {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: rgba(226, 212, 255, 0.78);
+      text-shadow: 0 1px 1px rgba(18, 8, 42, 0.75);
+    }
+
+    /* Classic Diagonal Speaker Grille Bottom-Right */
+    .gb-speaker {
+      position: absolute;
+      right: 10px;
+      bottom: 4px;
+      width: 56px;
+      height: 44px;
+      transform: rotate(-26deg);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      pointer-events: none;
+      opacity: 0.78;
+    }
+    .gb-speaker span {
+      display: block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #1a0d38;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(210, 186, 255, 0.25);
+    }
+    .gb-speaker span.sp-off { opacity: 0; }
+
+    /* ---- LANDSCAPE: GAME BOY ADVANCE FRAME ---- */
+    .gba-shoulders, .brand-gba { display: none; }
+
+    html.gb-landscape body {
+      background: radial-gradient(circle at 50% 30%, #2a2458 0%, #14122c 70%, #0a0916 100%);
+    }
+    html.gb-landscape #gb-shell {
+      width: 100vw;
+      height: 100dvh;
+      flex-direction: row;
+      justify-content: center;
+      align-items: center;
+      padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(42px, calc(env(safe-area-inset-bottom) + 34px)) max(16px, env(safe-area-inset-left));
+      border-radius: 34px;
+      background:
+        radial-gradient(ellipse at 18% 12%, rgba(214, 204, 255, 0.28) 0%, transparent 42%),
+        radial-gradient(ellipse at 86% 90%, rgba(92, 72, 176, 0.22) 0%, transparent 46%),
+        linear-gradient(180deg, #7a68c4 0%, #5646a0 38%, #3d327c 100%);
+      border: 3px solid #2c2460;
+      box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.78),
+        inset 0 2px 3px rgba(232, 224, 255, 0.34),
+        inset 0 -5px 12px rgba(18, 12, 48, 0.55);
+    }
+    html.gb-landscape .gb-pcb { opacity: 0.08; }
+    html.gb-landscape .gba-shoulders {
+      display: flex;
+      position: absolute;
+      top: max(6px, env(safe-area-inset-top));
+      left: max(18px, env(safe-area-inset-left));
+      right: max(18px, env(safe-area-inset-right));
+      justify-content: space-between;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .gba-shoulder {
+      pointer-events: auto;
+      width: min(92px, 18vw);
+      height: 22px;
+      border: 1px solid rgba(40, 34, 72, 0.9);
+      background: linear-gradient(180deg, #4a4468 0%, #2a2644 100%);
+      color: #d7d2ea;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      box-shadow: 0 3px 0 #161228, inset 0 1px 1px rgba(255,255,255,0.18);
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+    }
+    .gba-l { border-radius: 12px 4px 6px 10px; }
+    .gba-r { border-radius: 4px 12px 10px 6px; }
+    .gba-shoulder.pressed {
+      transform: translateY(2px);
+      filter: brightness(1.18);
+      box-shadow: 0 1px 0 #161228, 0 0 10px rgba(196, 184, 255, 0.45);
+    }
+    html.gb-landscape #stage {
+      order: 2;
+      width: auto;
+      max-height: calc(100dvh - 84px);
+      padding: 6px 10px 6px;
+      margin-bottom: 8px;
+      background: linear-gradient(180deg, #3a3a46 0%, #1c1c24 100%);
+      border: 2px solid #111118;
+      border-radius: 10px;
+      box-shadow:
+        inset 0 3px 8px rgba(0, 0, 0, 0.72),
+        0 2px 0 rgba(220, 214, 255, 0.16);
+    }
+    html.gb-landscape .gb-bezel-top { margin-bottom: 4px; font-size: 7px; color: #b7b3c8; }
+    html.gb-landscape .gb-led {
+      background: radial-gradient(circle at 35% 35%, #b8ffb0 0%, #2ecc4a 55%, #0d6b22 100%);
+      box-shadow: 0 0 6px #3dff6a, 0 0 11px rgba(50, 220, 90, 0.65);
+    }
+    html.gb-landscape .gb-bezel-stripes {
+      background: linear-gradient(180deg, #d8d4e8 0%, #d8d4e8 35%, transparent 35%, transparent 65%, #8f88b8 65%, #8f88b8 100%);
+    }
+    html.gb-landscape .gb-bezel-brand { margin-top: 4px; font-size: 9px; letter-spacing: 0.16em; color: #d5d1e6; font-style: normal; }
+    html.gb-landscape .brand-gbc,
+    html.gb-landscape .gb-color-word { display: none; }
+    html.gb-landscape .brand-gba { display: inline; }
+    html.gb-landscape #gb-controls {
+      position: absolute;
+      inset: 0;
+      padding: 28px 16px 10px;
+      pointer-events: none;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+    html.gb-landscape .gb-main-row {
+      width: 100%;
+      height: 100%;
+      padding: 0 4px;
+    }
+    html.gb-landscape #gb-dpad {
+      pointer-events: auto;
+      width: 118px;
+      height: 118px;
+      filter: drop-shadow(0 5px 7px rgba(10, 8, 22, 0.7)) grayscale(0.55) brightness(0.72);
+    }
+    html.gb-landscape .gb-ab-cluster {
+      pointer-events: auto;
+      width: 128px;
+      height: 100px;
+      background: rgba(18, 16, 28, 0.42);
+      border-color: rgba(210, 206, 230, 0.16);
+      transform: rotate(-18deg);
+    }
+    html.gb-landscape .gb-btn-ab {
+      width: 48px;
+      height: 48px;
+      font-size: 17px;
+      color: #efeafc;
+      border-color: rgba(210, 206, 230, 0.28);
+      background: radial-gradient(circle at 32% 28%, #6a6878 0%, #3a3848 58%, #22202c 100%);
+      box-shadow:
+        0 4px 0 #121018,
+        0 7px 14px rgba(8, 6, 16, 0.62),
+        inset 0 2px 4px rgba(255, 255, 255, 0.22);
+    }
+    html.gb-landscape .gb-btn-ab.pressed {
+      transform: rotate(18deg) translateY(3px);
+      background: radial-gradient(circle at 35% 35%, #8a8898 0%, #4a4858 65%, #2a2834 100%);
+      box-shadow:
+        0 1px 0 #121018,
+        0 0 12px rgba(210, 206, 255, 0.5),
+        inset 0 2px 5px rgba(8, 6, 16, 0.5);
+    }
+    html.gb-landscape .gb-bottom-row {
+      position: absolute;
+      left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom));
+      min-height: 0;
+      padding: 0;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 4;
+    }
+    html.gb-landscape .gb-meta-pills {
+      width: auto;
+      justify-content: center;
+      gap: 22px;
+      margin: 0;
+    }
+    html.gb-landscape .gb-pill-wrap { transform: none; pointer-events: auto; }
+    html.gb-landscape .gb-btn-pill {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #6a6878 0%, #2e2c3a 100%);
+      box-shadow: 0 2px 0 #121018, 0 4px 7px rgba(8, 6, 16, 0.5);
+    }
+    html.gb-landscape .gb-pill-label { color: rgba(226, 222, 240, 0.82); letter-spacing: 0.12em; }
+    html.gb-landscape .gb-speaker {
+      display: grid;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: 18px;
+      transform: none;
+      width: 28px;
+      height: 52px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      opacity: 0.7;
+    }
+    html.gb-landscape .gb-speaker span {
+      background: #1a1628;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(210, 206, 230, 0.18);
+    }
+
+    /* Hidden iOS switch used to fire system haptics on button press */
+    .ios-haptic {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0.02;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Pass 4 Polish: Crisp tactile press rings, safe-area insets, & Long-Press START Quick Menu */
+    .gb-btn-ab.pressed {
+      box-shadow:
+        0 1px 0 #2b1457,
+        0 0 14px rgba(214, 180, 255, 0.72),
+        inset 0 2px 5px rgba(20, 8, 48, 0.45);
+    }
+    .gb-btn-pill.pressed {
+      box-shadow: 0 1px 0 #231347, 0 0 10px rgba(214, 180, 255, 0.65);
+    }
+    html.gb-landscape #gb-shell {
+      padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(42px, calc(env(safe-area-inset-bottom) + 34px)) max(16px, env(safe-area-inset-left));
+    }
+    #gb-quick-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(12, 6, 28, 0.76);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #gb-quick-menu[hidden] { display: none; }
+    .gb-qm-card {
+      width: min(300px, 88vw);
+      background: linear-gradient(160deg, rgba(98, 66, 178, 0.96) 0%, rgba(48, 28, 102, 0.98) 100%);
+      border: 2px solid rgba(214, 192, 255, 0.55);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #gb-qm-status {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #ffe58a;
+      margin-bottom: 4px;
+    }
+    .gb-qm-card button {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(220, 200, 255, 0.35);
+      background: rgba(24, 12, 56, 0.72);
+      color: #f3ebff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .gb-qm-card button:active { background: rgba(154, 114, 238, 0.88); color: #160933; }
+  </style>
+</head>
+<body>
+  <label class="ios-haptic" id="ios-haptic-label" aria-hidden="true">
+    <input type="checkbox" switch id="ios-haptic-switch" tabindex="-1" />
+  </label>
+
+  <div id="gb-shell">
+    <div class="gba-shoulders">
+      <button type="button" class="gba-shoulder gba-l" aria-label="L">L</button>
+      <button type="button" class="gba-shoulder gba-r" aria-label="R">R</button>
+    </div>
+    <!-- Faint Internal Circuitry SVG visible through translucent Atomic Purple shell -->
+    <svg class="gb-pcb" viewBox="0 0 400 760" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="26" y="24" width="348" height="712" rx="18" fill="#1b2b38" stroke="#68d391" stroke-width="1.5" opacity="0.45"/>
+      <!-- Main CPU & RAM IC chips -->
+      <rect x="140" y="340" width="96" height="96" rx="4" fill="#0d111a" stroke="#9f7aea" stroke-width="1.5"/>
+      <rect x="52" y="356" width="54" height="74" rx="3" fill="#0d111a" stroke="#7f9cf5" stroke-width="1.2"/>
+      <rect x="282" y="348" width="62" height="54" rx="3" fill="#0d111a" stroke="#7f9cf5" stroke-width="1.2"/>
+      <!-- Coin cell & capacitors -->
+      <circle cx="316" cy="466" r="24" fill="none" stroke="#fbd38d" stroke-width="2" stroke-dasharray="4 3"/>
+      <circle cx="316" cy="466" r="14" fill="#2d3748" stroke="#fbd38d" stroke-width="1"/>
+      <circle cx="72" cy="472" r="12" fill="#1a202c" stroke="#90cdf4" stroke-width="1.4"/>
+      <circle cx="106" cy="494" r="9" fill="#1a202c" stroke="#90cdf4" stroke-width="1.2"/>
+      <!-- Copper / gold PCB traces -->
+      <g fill="none" stroke="#b794f4" stroke-width="1.4" opacity="0.85">
+        <path d="M150 340 V290 H90 V250 M166 340 V278 H120 V240 M182 340 V270 H250 V240 M198 340 V292 H305 V255"/>
+        <path d="M140 370 H106 M140 390 H106 M140 410 H106 M236 370 H282 M236 392 H282"/>
+        <path d="M164 436 V540 H110 V620 M184 436 V575 H220 V645 M206 436 V520 H290 V595"/>
+        <path d="M62 520 H145 V670 M240 545 H338 V660"/>
+      </g>
+      <!-- Gold via pads & corner screw bosses -->
+      <g fill="#ecc94b" opacity="0.7">
+        <circle cx="90" cy="250" r="3"/><circle cx="120" cy="240" r="3"/><circle cx="250" cy="240" r="3"/><circle cx="305" cy="255" r="3"/>
+        <circle cx="110" cy="620" r="3"/><circle cx="220" cy="645" r="3"/><circle cx="290" cy="595" r="3"/>
+        <circle cx="145" cy="670" r="3"/><circle cx="338" cy="660" r="3"/>
+      </g>
+      <g fill="none" stroke="#d6bcfa" stroke-width="2" opacity="0.55">
+        <circle cx="36" cy="36" r="9"/><circle cx="364" cy="36" r="9"/>
+        <circle cx="36" cy="720" r="9"/><circle cx="324" cy="712" r="9"/>
+      </g>
+    </svg>
+
+    <div id="stage">
+      <div class="gb-bezel-top">
+        <div class="gb-led-wrap"><span class="gb-led"></span><span>POWER</span></div>
+        <div class="gb-bezel-stripes"></div>
+        <span>STEREO SOUND</span>
+      </div>
+      <canvas id="game" width="320" height="240"></canvas>
+      <div class="gb-bezel-brand">
+        <span class="brand-gbc">PIXEL BOY</span>
+        <span class="gb-color-word brand-gbc"><span>C</span><span>O</span><span>L</span><span>O</span><span>R</span></span>
+        <span class="brand-gba">GAME BOY ADVANCE</span>
+      </div>
+    </div>
+
+    <div id="gb-controls">
+      <div class="gb-main-row">
+        <div id="gb-dpad" role="group" aria-label="D-Pad">
+          <svg viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="dpadGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4e3980" stop-opacity="0.96"/>
+                <stop offset="100%" stop-color="#2a1a52" stop-opacity="0.98"/>
+              </linearGradient>
+            </defs>
+            <path d="M42 6 H78 V42 H114 V78 H78 V114 H42 V78 H6 V42 H42 Z"
+                  fill="url(#dpadGrad)" stroke="rgba(210,188,255,0.34)" stroke-width="2" stroke-linejoin="round"/>
+            <!-- Directional press highlights -->
+            <rect class="d-hl u" x="45" y="9" width="30" height="32" rx="4" fill="#d8c2ff"/>
+            <rect class="d-hl d" x="45" y="79" width="30" height="32" rx="4" fill="#d8c2ff"/>
+            <rect class="d-hl l" x="9" y="45" width="32" height="30" rx="4" fill="#d8c2ff"/>
+            <rect class="d-hl r" x="79" y="45" width="32" height="30" rx="4" fill="#d8c2ff"/>
+            <!-- Subtle arrows & center pivot dimple -->
+            <polygon points="60,15 53,27 67,27" fill="rgba(220,202,255,0.35)"/>
+            <polygon points="60,105 53,93 67,93" fill="rgba(220,202,255,0.35)"/>
+            <polygon points="15,60 27,53 27,67" fill="rgba(220,202,255,0.35)"/>
+            <polygon points="105,60 93,53 93,67" fill="rgba(220,202,255,0.35)"/>
+            <circle cx="60" cy="60" r="12" fill="rgba(16,8,38,0.55)" stroke="rgba(200,178,255,0.18)" stroke-width="1.5"/>
+          </svg>
+        </div>
+
+        <div class="gb-ab-cluster" role="group" aria-label="A and B Buttons">
+          <button type="button" class="gb-btn-ab" data-gb-code="KeyX" aria-label="B">B</button>
+          <button type="button" class="gb-btn-ab" data-gb-code="KeyZ" aria-label="A">A</button>
+        </div>
+      </div>
+
+      <div class="gb-bottom-row">
+        <div class="gb-meta-pills">
+          <div class="gb-pill-wrap">
+            <button type="button" class="gb-btn-pill" data-gb-code="ShiftLeft" aria-label="SELECT"></button>
+            <span class="gb-pill-label">SELECT</span>
+          </div>
+          <div class="gb-pill-wrap">
+            <button type="button" class="gb-btn-pill" data-gb-code="Enter" aria-label="START"></button>
+            <span class="gb-pill-label">START</span>
+          </div>
+        </div>
+        <div class="gb-speaker" aria-hidden="true">
+          <span class="sp-off"></span><span></span><span></span><span></span><span></span><span class="sp-off"></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span class="sp-off"></span><span></span><span></span><span></span><span></span><span class="sp-off"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="gb-quick-menu" hidden>
+    <div class="gb-qm-card">
+      <div id="gb-qm-status">ATOMIC PURPLE QUICK MENU</div>
+      <button id="qm-save" type="button">QUICK SAVE</button>
+      <button id="qm-map" type="button">KANTO TOWN MAP</button>
+      <button id="qm-mute" type="button">AUDIO: ON</button>
+      <button id="qm-speed" type="button">TEXT: NORMAL</button>
+      <button id="qm-frame" type="button">FRAME: AUTO</button>
+      <button id="qm-close" type="button">CLOSE</button>
+    </div>
+  </div>
+
+  <div id="hud-bar">
+    <span><kbd>Arrows</kbd>/<kbd>WASD</kbd> Move</span>
+    <span><kbd>Z</kbd>/<kbd>Space</kbd> A / Confirm</span>
+    <span><kbd>X</kbd>/<kbd>Esc</kbd> B / Cancel</span>
+    <span><kbd>Enter</kbd> Start Menu</span>
+    <span><kbd>M</kbd> Mute</span>
+    <button id="btn-mute" type="button">Audio: ON</button>
+    <button id="btn-scale" type="button">Scale: Auto</button>
+    <button id="btn-frame" type="button">Frame: AUTO</button>
+  </div>
+
+  <script>
+    // Mobile haptics: Vibration API (Android) + iOS switch tick. Desktop stays silent.
+    window.MobileHaptics = (function () {
+      let lastAt = 0;
+      function isMobileInput() {
+        const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+        const touch = (navigator.maxTouchPoints || 0) > 0 || ("ontouchstart" in window);
+        return coarse || touch;
+      }
+      function pulse(pattern) {
+        if (!isMobileInput()) return;
+        const now = Date.now();
+        if (now - lastAt < 16) return;
+        lastAt = now;
+        const vibe = pattern == null ? 14 : pattern;
+        try { if (navigator.vibrate) navigator.vibrate(vibe); } catch (_) {}
+        const sw = document.getElementById("ios-haptic-switch");
+        if (sw) {
+          try { sw.click(); } catch (_) {}
+        }
+      }
+      function bindPress(el, pattern) {
+        if (!el || el.dataset.hapticBound === "1") return;
+        el.dataset.hapticBound = "1";
+        el.addEventListener("pointerdown", function (e) {
+          if (e.pointerType === "mouse" && !isMobileInput()) return;
+          pulse(pattern);
+        });
+      }
+      function bindAll() {
+        document.querySelectorAll("#hud-bar button, .gba-shoulder, .gb-qm-card button").forEach(function (el) {
+          bindPress(el, 12);
+        });
+        document.querySelectorAll(".gba-shoulder").forEach(function (btn) {
+          const clear = function () { btn.classList.remove("pressed"); };
+          btn.addEventListener("pointerdown", function (e) {
+            e.preventDefault();
+            btn.classList.add("pressed");
+            try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          });
+          btn.addEventListener("pointerup", clear);
+          btn.addEventListener("pointercancel", clear);
+          btn.addEventListener("lostpointercapture", clear);
+        });
+      }
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindAll);
+      else bindAll();
+      return { pulse: pulse, bindPress: bindPress };
+    })();
+  </script>
+  <script src="js/audio.js"></script>
+  <script src="js/pixel.js"></script>
+  <script src="js/tiles.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/pokemon_art.js"></script>
+  <script src="js/pokemon_art_hd2.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/maps.js"></script>
+  <script src="js/vfx.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/mobile_frame.js"></script>
+  <script src="js/engine.js"></script>
+</body>
+</html>
