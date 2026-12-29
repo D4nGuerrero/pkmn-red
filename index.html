@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#2a1d4f" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="pkmn-red" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <title>POKéMON RED — Pixel Art Remake</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -166,7 +172,8 @@
         border-left: 0; border-right: 0; border-top: 0;
         padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
       }
-      html.gb-portrait body { background: #17102e; }
+      /* The shell keeps its own distance from notches and system bars, so the page must not add more */
+      html.gb-portrait body { background: #17102e; padding: 0; }
     }
 
     /* Electronics (blurred and tinted by #gbSee) and the moulded details over them.
@@ -748,13 +755,13 @@
         inset 0 2px 5px rgba(65, 68, 101, 0.45);
     }
 
-    /* START over SELECT, below the D-pad: label in a groove, round button at its end */
+    /* START over SELECT, near the bottom edge: label in a groove, round button at its end */
     html.gb-landscape .gb-meta-pills {
       position: absolute;
       left: calc(var(--gl) + var(--gb-side) / 2 - 50px);
-      top: 50%;
+      bottom: calc(var(--gbm) + 16px);
       width: 100px;
-      margin: 42px 0 0;
+      margin: 0;
       flex-direction: column-reverse;
       gap: 6px;
       pointer-events: none;
@@ -1247,6 +1254,14 @@
       else bindAll();
       return { pulse: pulse, bindPress: bindPress };
     })();
+  </script>
+  <script>
+    // Installable app and offline play (sw.js). Skipped when the page is opened as a local file.
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js", { scope: "./", updateViaCache: "none" }).catch(function () {});
+      });
+    }
   </script>
   <script src="js/audio.js"></script>
   <script src="js/pixel.js"></script>
