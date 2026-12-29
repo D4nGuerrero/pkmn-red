@@ -32,14 +32,29 @@
 
   // ---- SCALING (integer on desktop, crisp bezel-fit inside Atomic Purple frame) ----
   let forcedScale = 0; // 0 = auto
+  const MIN_SIDE = 134; // landscape: narrowest side that still holds full-size controls
   function updateCanvasScale() {
     const inGb = document.documentElement.classList.contains("gb-active");
     if (inGb) {
       const land = document.documentElement.classList.contains("gb-landscape");
       let availW, availH;
       if (land) {
-        availW = Math.max(200, window.innerWidth - 340);
-        availH = Math.max(120, window.innerHeight - 168);
+        // Fill the height. Margins, notches and the badge strip all come from the CSS.
+        const shell = document.getElementById("gb-shell");
+        const stage = document.getElementById("stage");
+        const logo = document.querySelector(".nontendo-logo");
+        const px = (el, ...props) => {
+          const cs = getComputedStyle(el);
+          return props.reduce((sum, p) => sum + (parseFloat(cs[p]) || 0), 0);
+        };
+        const lip = px(stage, "paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth");
+        const roomW = shell.clientWidth - px(shell, "paddingLeft", "paddingRight") - lip;
+        const roomH = shell.clientHeight - px(shell, "paddingTop", "paddingBottom") - lip
+          - px(logo, "height", "marginTop", "marginBottom");
+        availW = Math.max(200, roomW - 2 * MIN_SIDE);
+        availH = Math.max(120, roomH);
+        const screenW = Math.floor(320 * Math.min(availW / 320, availH / 240));
+        document.documentElement.style.setProperty("--gb-side", (roomW - screenW) / 2 + "px");
       } else {
         const shellW = Math.min(window.innerWidth, 440);
         availW = Math.max(240, shellW - 56);

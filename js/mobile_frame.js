@@ -52,12 +52,24 @@ window.MobileFrame = (function() {
   function getMode() { return mode; }
   function isActive() { return active; }
 
+  // Android runs its own long-press on anything held for about half a second, and that comes
+  // with a buzz of its own. Claim the touch on every control so the long-press never starts.
+  function blockSystemLongPress() {
+    const shell = document.getElementById("gb-shell");
+    if (shell) shell.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.querySelectorAll("#gb-dpad, [data-gb-code], .gba-shoulder").forEach((el) => {
+      el.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    });
+  }
+
   function bindControls() {
+    blockSystemLongPress();
     // D-pad with multi-touch pointer drag across all 4 directions
     const dpad = document.getElementById("gb-dpad");
     if (dpad) {
       let activeDir = null;
       let pointerId = null;
+      let buzzedDir = null; // last direction that buzzed during this hold
       const DIR_MAP = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };
 
       function setDir(dir) {
@@ -69,7 +81,8 @@ window.MobileFrame = (function() {
         activeDir = dir;
         if (activeDir) {
           dpad.classList.add(activeDir);
-          vibe(7);
+          // One buzz per direction change. Slipping through the middle and back is not a new press.
+          if (activeDir !== buzzedDir) { buzzedDir = activeDir; vibe(7); }
           sendPress(DIR_MAP[activeDir]);
         }
       }
@@ -80,18 +93,28 @@ window.MobileFrame = (function() {
         const cy = r.top + r.height / 2;
         const dx = clientX - cx;
         const dy = clientY - cy;
-        const dead = r.width * 0.11;
-        if (Math.hypot(dx, dy) < dead) return null;
+        const dist = Math.hypot(dx, dy);
+        // Once a direction is held it sticks a little, both near the middle and along the
+        // diagonals, so a resting thumb that wobbles does not switch or let go.
+        if (activeDir) {
+          if (dist < r.width * 0.06) return null;
+          if (dist < r.width * 0.11) return activeDir;
+          const horizontal = activeDir === "left" || activeDir === "right";
+          const along = horizontal ? Math.abs(dx) : Math.abs(dy);
+          const across = horizontal ? Math.abs(dy) : Math.abs(dx);
+          if (across < along * 1.35) return horizontal ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        } else if (dist < r.width * 0.11) return null;
         return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
       }
 
       dpad.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        // A thumb can register as two touches: keep following the first one
+        if (pointerId !== null && pointerId !== e.pointerId && dpad.hasPointerCapture && dpad.hasPointerCapture(pointerId)) return;
         pointerId = e.pointerId;
+        buzzedDir = null;
         try { dpad.setPointerCapture(e.pointerId); } catch (_) {}
-        const dir = dirFromPoint(e.clientX, e.clientY);
-        if (!dir) vibe(8);
-        setDir(dir);
+        setDir(dirFromPoint(e.clientX, e.clientY));
       });
       dpad.addEventListener("pointermove", (e) => {
         if (e.pointerId !== pointerId) return;
