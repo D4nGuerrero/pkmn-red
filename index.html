@@ -349,12 +349,37 @@
         inset 0 -1px 1px rgba(222, 210, 255, 0.35),
         0 1px 1px var(--ap-line);
     }
-    #gb-dpad svg { position: relative; display: block; width: 100%; height: 100%; }
-    #gb-dpad .d-hl { opacity: 0; transition: opacity 0.05s; }
-    #gb-dpad.up .d-hl.u,
-    #gb-dpad.down .d-hl.d,
-    #gb-dpad.left .d-hl.l,
-    #gb-dpad.right .d-hl.r { opacity: 0.42; }
+    #gb-dpad svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+    /* The pad rocks on its centre as one stiff piece. The lower edge of the cross (.dp-side)
+       stays down in the dish and the top face moves over it, so the pressed arm loses its
+       side wall and the opposite arm shows more of it. Only the drawing moves: #gb-dpad
+       itself keeps still, because mobile_frame.js measures it to find the direction. */
+    #gb-dpad .dp-top {
+      transform-origin: 60px 59.5px;
+      transition: transform 0.20s cubic-bezier(0.30, 1.75, 0.50, 1);
+    }
+    #gb-dpad .d-hl,
+    #gb-dpad .d-up,
+    #gb-dpad .d-cast { opacity: 0; transition: opacity 0.14s ease-out; }
+    #gb-dpad.up .dp-top    { transform: scaleY(0.900); }
+    #gb-dpad.down .dp-top  { transform: scaleY(1.100); }
+    #gb-dpad.left .dp-top  { transform: skewY(-5.7deg); }
+    #gb-dpad.right .dp-top { transform: skewY(5.7deg); }
+    #gb-dpad.up .dp-top,
+    #gb-dpad.down .dp-top,
+    #gb-dpad.left .dp-top,
+    #gb-dpad.right .dp-top { transition: transform 0.06s ease-out; }
+    /* .d-hl darkens the arm that sinks; .d-up and .d-cast light the one that lifts and drop its shadow */
+    #gb-dpad.up .u,
+    #gb-dpad.down .d,
+    #gb-dpad.left .l,
+    #gb-dpad.right .r { opacity: 1; transition-duration: 0.05s; }
+    @media (prefers-reduced-motion: reduce) {
+      #gb-dpad .dp-top,
+      #gb-dpad .d-hl,
+      #gb-dpad .d-up,
+      #gb-dpad .d-cast { transition: none !important; }
+    }
 
     /* Angled round A & B buttons: solid, domed, in a shared moulded well */
     .gb-ab-cluster {
@@ -679,7 +704,9 @@
     html.gb-landscape #gb-dpad .dp-face { stroke: #9c9eb4; }
     html.gb-landscape #gb-dpad .dp-grip { stroke: #9294ac; }
     html.gb-landscape #gb-dpad .dp-lit { stroke-opacity: 0.85; }
-    html.gb-landscape #gb-dpad .d-hl { fill: #4f4a9c; }
+    html.gb-landscape #gb-dpad .dp-7 { stop-color: #4a4d72; }
+    html.gb-landscape #gb-dpad .dp-edge { stroke: #fff; stroke-opacity: 0.95; }
+    html.gb-landscape #gb-dpad .d-cast { fill: #2f3254; }
 
     html.gb-landscape .gb-ab-cluster {
       position: absolute;
@@ -1060,28 +1087,61 @@
                 <stop class="dp-5" offset="70%" stop-color="#2c2a31"/>
                 <stop class="dp-6" offset="100%" stop-color="#45424c"/>
               </radialGradient>
+              <linearGradient id="dpadShade" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="50">
+                <stop class="dp-7" offset="0%" stop-color="#000" stop-opacity="0.62"/>
+                <stop class="dp-7" offset="55%" stop-color="#000" stop-opacity="0.30"/>
+                <stop class="dp-7" offset="100%" stop-color="#000" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="dpadGlow" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="48">
+                <stop offset="0%" stop-color="#fff" stop-opacity="0.20"/>
+                <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+              </linearGradient>
+              <!-- One arm each, drawn pointing up and turned into place below -->
+              <path id="dpadSink" d="M43 7 H77 V42.5 L60 59.5 L43 42.5 Z" fill="url(#dpadShade)"/>
+              <g id="dpadLift">
+                <path d="M43 7 H77 V42.5 L60 59.5 L43 42.5 Z" fill="url(#dpadGlow)"/>
+                <path class="dp-edge" d="M44 7.4 H76" stroke="#fff" stroke-opacity="0.45" stroke-width="1.6" stroke-linecap="round"/>
+              </g>
+              <g id="dpadCast">
+                <path d="M41 9 H79 V44 H41 Z" stroke="#160a3c" stroke-width="7" stroke-opacity="0.13" stroke-linejoin="round"/>
+                <path d="M42 10 H78 V44 H42 Z"/>
+              </g>
             </defs>
             <!-- Soft shadow in the dish, then the side of the cross, then its face -->
             <g fill="#160a3c">
-              <path class="dp-shadow" opacity="0.16" d="M42 10 H78 V46 H114 V82 H78 V118 H42 V82 H6 V46 H42 Z" stroke="#160a3c" stroke-width="9" stroke-linejoin="round"/>
-              <path class="dp-shadow" opacity="0.22" d="M42 10 H78 V46 H114 V82 H78 V118 H42 V82 H6 V46 H42 Z" stroke="#160a3c" stroke-width="4" stroke-linejoin="round"/>
+              <path class="dp-shadow" opacity="0.16" d="M42 12 H78 V48 H114 V84 H78 V120 H42 V84 H6 V48 H42 Z" stroke="#160a3c" stroke-width="9" stroke-linejoin="round"/>
+              <path class="dp-shadow" opacity="0.22" d="M42 12 H78 V48 H114 V84 H78 V120 H42 V84 H6 V48 H42 Z" stroke="#160a3c" stroke-width="4" stroke-linejoin="round"/>
             </g>
-            <path d="M42 10 H78 V46 H114 V81 H78 V117 H42 V81 H6 V46 H42 Z" class="dp-side" fill="#0f0e13" stroke="#0f0e13" stroke-width="3" stroke-linejoin="round"/>
-            <path d="M42 6 H78 V42 H114 V77 H78 V113 H42 V77 H6 V42 H42 Z"
-                  class="dp-face" fill="url(#dpadGrad)" stroke="#1a191e" stroke-width="2" stroke-linejoin="round"/>
-            <!-- Light on the top edges -->
-            <path class="dp-lit" d="M43 7.6 H77 M7.6 43.6 H42 M78 43.6 H112.4" fill="none" stroke="#fff" stroke-opacity="0.30" stroke-width="1.2" stroke-linecap="round"/>
-            <!-- Directional press highlights -->
-            <rect class="d-hl u" x="45" y="9" width="30" height="32" rx="4" fill="#d8c2ff"/>
-            <rect class="d-hl d" x="45" y="78" width="30" height="32" rx="4" fill="#d8c2ff"/>
-            <rect class="d-hl l" x="9" y="45" width="32" height="30" rx="4" fill="#d8c2ff"/>
-            <rect class="d-hl r" x="79" y="45" width="32" height="30" rx="4" fill="#d8c2ff"/>
-            <!-- Grip lines pressed into each arm, and the thumb dimple -->
-            <g fill="none" stroke-linecap="round" stroke-width="2.4">
-              <path class="dp-grip" stroke="#17161b" d="M50 16 H70 M50 22 H70 M50 28 H70 M50 91 H70 M50 97 H70 M50 103 H70 M16 50 V69 M22 50 V69 M28 50 V69 M92 50 V69 M98 50 V69 M104 50 V69"/>
-              <path stroke="#fff" stroke-opacity="0.13" stroke-width="1" d="M50 17.8 H70 M50 23.8 H70 M50 29.8 H70 M50 92.8 H70 M50 98.8 H70 M50 104.8 H70"/>
+            <!-- Longer shadow under whichever arm has lifted -->
+            <g transform="translate(0 13)" fill="#160a3c" fill-opacity="0.17">
+              <g class="d-cast u"><use href="#dpadCast" transform="rotate(180 60 59.5)"/></g>
+              <g class="d-cast d"><use href="#dpadCast"/></g>
+              <g class="d-cast l"><use href="#dpadCast" transform="rotate(90 60 59.5)"/></g>
+              <g class="d-cast r"><use href="#dpadCast" transform="rotate(270 60 59.5)"/></g>
             </g>
-            <circle cx="60" cy="59.5" r="13" fill="url(#dpadDimple)"/>
+            <path d="M42 12 H78 V48 H114 V83 H78 V119 H42 V83 H6 V48 H42 Z" class="dp-side" fill="#0f0e13" stroke="#0f0e13" stroke-width="2" stroke-linejoin="round"/>
+            <g class="dp-top">
+              <path d="M42 6 H78 V42 H114 V77 H78 V113 H42 V77 H6 V42 H42 Z"
+                    class="dp-face" fill="url(#dpadGrad)" stroke="#1a191e" stroke-width="2" stroke-linejoin="round"/>
+              <!-- Light on the top edges -->
+              <path class="dp-lit" d="M43 7.6 H77 M7.6 43.6 H42 M78 43.6 H112.4" fill="none" stroke="#fff" stroke-opacity="0.30" stroke-width="1.2" stroke-linecap="round"/>
+              <!-- Light on the arm that lifts (u d l r = the direction being pressed) -->
+              <g class="d-up u"><use href="#dpadLift" transform="rotate(180 60 59.5)"/></g>
+              <g class="d-up d"><use href="#dpadLift"/></g>
+              <g class="d-up l"><use href="#dpadLift" transform="rotate(90 60 59.5)"/></g>
+              <g class="d-up r"><use href="#dpadLift" transform="rotate(270 60 59.5)"/></g>
+              <!-- Grip lines pressed into each arm, and the thumb dimple -->
+              <g fill="none" stroke-linecap="round" stroke-width="2.4">
+                <path class="dp-grip" stroke="#17161b" d="M50 16 H70 M50 22 H70 M50 28 H70 M50 91 H70 M50 97 H70 M50 103 H70 M16 50 V69 M22 50 V69 M28 50 V69 M92 50 V69 M98 50 V69 M104 50 V69"/>
+                <path stroke="#fff" stroke-opacity="0.13" stroke-width="1" d="M50 17.8 H70 M50 23.8 H70 M50 29.8 H70 M50 92.8 H70 M50 98.8 H70 M50 104.8 H70"/>
+              </g>
+              <circle cx="60" cy="59.5" r="13" fill="url(#dpadDimple)"/>
+              <!-- Shade on the arm that sinks -->
+              <g class="d-hl u"><use href="#dpadSink"/></g>
+              <g class="d-hl d"><use href="#dpadSink" transform="rotate(180 60 59.5)"/></g>
+              <g class="d-hl l"><use href="#dpadSink" transform="rotate(270 60 59.5)"/></g>
+              <g class="d-hl r"><use href="#dpadSink" transform="rotate(90 60 59.5)"/></g>
+            </g>
           </svg>
         </div>
 
