@@ -43,7 +43,7 @@
       } else {
         const shellW = Math.min(window.innerWidth, 440);
         availW = Math.max(240, shellW - 56);
-        availH = Math.max(170, Math.floor(window.innerHeight * 0.42));
+        availH = Math.max(170, Math.floor(window.innerHeight * 0.40));
       }
       const ratio = Math.min(availW / 320, availH / 240);
       canvas.style.width = Math.floor(320 * ratio) + "px";
