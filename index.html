@@ -190,9 +190,10 @@
     }
     html.gb-active .gb-bezel-brand {
       display: flex;
-      align-items: baseline;
+      flex-direction: column;
+      align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 4px;
       margin-top: 6px;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
       font-style: italic;
@@ -200,6 +201,37 @@
       letter-spacing: 0.06em;
       font-size: 11px;
       color: #a9a2c9;
+    }
+    .gb-brand-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+    }
+    .nontendo-logo {
+      display: none;
+    }
+    html.gb-active .nontendo-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 86px;
+      height: 20px;
+      padding: 0 12px;
+      border: 2px solid rgba(226, 220, 245, 0.88);
+      border-radius: 50%;
+      background: rgba(18, 12, 36, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .nontendo-logo span {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-style: italic;
+      font-weight: 800;
+      font-size: 10px;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      color: #f3eefe;
+      text-transform: none;
     }
     .gb-color-word span:nth-child(1) { color: #e84c5c; }
     .gb-color-word span:nth-child(2) { color: #7e5ce6; }
@@ -219,10 +251,11 @@
       z-index: 2;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-end;
       width: 100%;
       flex: 1;
-      padding: 18px 6px 6px;
+      padding: 10px 6px 6px;
+      gap: 6px;
     }
     .gb-main-row {
       display: flex;
@@ -252,7 +285,7 @@
     /* Angled Round A & B Buttons (Atomic Purple Tinted) */
     .gb-ab-cluster {
       position: relative;
-      width: 138px;
+      width: 176px;
       height: 112px;
       background: rgba(34, 18, 76, 0.38);
       border: 1px solid rgba(196, 170, 255, 0.16);
@@ -260,8 +293,8 @@
       transform: rotate(-24deg);
       display: flex;
       align-items: center;
-      justify-content: space-around;
-      padding: 0 10px;
+      justify-content: space-between;
+      padding: 0 16px;
       box-shadow: inset 0 3px 8px rgba(12, 5, 32, 0.62);
     }
     .gb-btn-ab {
@@ -378,7 +411,7 @@
       flex-direction: row;
       justify-content: center;
       align-items: center;
-      padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(42px, calc(env(safe-area-inset-bottom) + 34px)) max(16px, env(safe-area-inset-left));
+      padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(54px, calc(env(safe-area-inset-bottom) + 46px)) max(16px, env(safe-area-inset-left));
       border-radius: 34px;
       background:
         radial-gradient(ellipse at 18% 12%, rgba(214, 204, 255, 0.28) 0%, transparent 42%),
@@ -427,9 +460,9 @@
     html.gb-landscape #stage {
       order: 2;
       width: auto;
-      max-height: calc(100dvh - 84px);
-      padding: 6px 10px 6px;
-      margin-bottom: 8px;
+      max-height: calc(100dvh - 128px);
+      padding: 6px 10px 8px;
+      margin-bottom: 36px;
       background: linear-gradient(180deg, #3a3a46 0%, #1c1c24 100%);
       border: 2px solid #111118;
       border-radius: 10px;
@@ -445,7 +478,14 @@
     html.gb-landscape .gb-bezel-stripes {
       background: linear-gradient(180deg, #d8d4e8 0%, #d8d4e8 35%, transparent 35%, transparent 65%, #8f88b8 65%, #8f88b8 100%);
     }
-    html.gb-landscape .gb-bezel-brand { margin-top: 4px; font-size: 9px; letter-spacing: 0.16em; color: #d5d1e6; font-style: normal; }
+    html.gb-landscape .gb-bezel-brand { margin-top: 4px; font-size: 9px; letter-spacing: 0.16em; color: #d5d1e6; font-style: normal; gap: 3px; }
+    html.gb-landscape .nontendo-logo {
+      min-width: 74px;
+      height: 16px;
+      padding: 0 10px;
+      border-color: rgba(226, 222, 240, 0.82);
+    }
+    html.gb-landscape .nontendo-logo span { font-size: 8px; color: #ece8f8; }
     html.gb-landscape .brand-gbc,
     html.gb-landscape .gb-color-word { display: none; }
     html.gb-landscape .brand-gba { display: inline; }
@@ -461,7 +501,8 @@
     html.gb-landscape .gb-main-row {
       width: 100%;
       height: 100%;
-      padding: 0 4px;
+      padding: 0 4px 58px;
+      align-items: flex-end;
     }
     html.gb-landscape #gb-dpad {
       pointer-events: auto;
@@ -471,11 +512,12 @@
     }
     html.gb-landscape .gb-ab-cluster {
       pointer-events: auto;
-      width: 128px;
+      width: 164px;
       height: 100px;
       background: rgba(18, 16, 28, 0.42);
       border-color: rgba(210, 206, 230, 0.16);
       transform: rotate(-18deg);
+      padding: 0 14px;
     }
     html.gb-landscape .gb-btn-ab {
       width: 48px;
@@ -561,7 +603,7 @@
       box-shadow: 0 1px 0 #231347, 0 0 10px rgba(214, 180, 255, 0.65);
     }
     html.gb-landscape #gb-shell {
-      padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(42px, calc(env(safe-area-inset-bottom) + 34px)) max(16px, env(safe-area-inset-left));
+      padding: max(28px, calc(env(safe-area-inset-top) + 22px)) max(16px, env(safe-area-inset-right)) max(54px, calc(env(safe-area-inset-bottom) + 46px)) max(16px, env(safe-area-inset-left));
     }
     #gb-quick-menu {
       position: fixed;
@@ -658,9 +700,12 @@
       </div>
       <canvas id="game" width="320" height="240"></canvas>
       <div class="gb-bezel-brand">
-        <span class="brand-gbc">PIXEL BOY</span>
-        <span class="gb-color-word brand-gbc"><span>C</span><span>O</span><span>L</span><span>O</span><span>R</span></span>
-        <span class="brand-gba">GAME BOY ADVANCE</span>
+        <div class="gb-brand-row">
+          <span class="brand-gbc">PIXEL BOY</span>
+          <span class="gb-color-word brand-gbc"><span>C</span><span>O</span><span>L</span><span>O</span><span>R</span></span>
+          <span class="brand-gba">GAME BOY ADVANCE</span>
+        </div>
+        <div class="nontendo-logo" aria-hidden="true"><span>Nontendo</span></div>
       </div>
     </div>
 

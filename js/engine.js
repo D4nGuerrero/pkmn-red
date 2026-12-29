@@ -38,12 +38,12 @@
       const land = document.documentElement.classList.contains("gb-landscape");
       let availW, availH;
       if (land) {
-        availW = Math.max(220, window.innerWidth - 300);
-        availH = Math.max(140, window.innerHeight - 118);
+        availW = Math.max(200, window.innerWidth - 340);
+        availH = Math.max(120, window.innerHeight - 168);
       } else {
         const shellW = Math.min(window.innerWidth, 440);
         availW = Math.max(240, shellW - 56);
-        availH = Math.max(180, Math.floor(window.innerHeight * 0.44));
+        availH = Math.max(170, Math.floor(window.innerHeight * 0.42));
       }
       const ratio = Math.min(availW / 320, availH / 240);
       canvas.style.width = Math.floor(320 * ratio) + "px";
