@@ -6,6 +6,8 @@
 const PREFIX = "pkmn-red-";          // other pages on this domain have caches too: only touch ours
 const CACHE = PREFIX + "files-v1";   // change only if the way files are stored changes
 const HOME = new URL("./", self.registration.scope).href;
+const ART_PAGE = HOME + "art.html";      // the sprite browser
+const PACKS = HOME + "art/packs.js";     // lists the drawings that can replace the original art
 const SLOW_MS = 6000;                // with a saved copy, give a bad connection this long
 
 // Pages opened from the saved copy. Their scripts come from there too, so versions never mix.
@@ -23,22 +25,38 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-// Pick up the page's scripts and links, plus the optional wallpaper referenced by CSS.
 async function saveEverything() {
-  const page = await fetch(HOME, { cache: "no-cache" });
+  const cache = await caches.open(CACHE);
+  await savePage(cache, HOME, [new URL("assets/couch-view.webp", HOME).href]);
+  // Extras: the game still installs if one of these is missing.
+  await savePage(cache, ART_PAGE).catch(() => {});
+  await saveDrawings(cache).catch(() => {});
+}
+
+// A page with its scripts and links, plus files it uses in other ways (the wallpaper in the CSS).
+async function savePage(cache, address, files = []) {
+  const page = await fetch(address, { cache: "no-cache" });
   if (!page.ok) throw new Error("page " + page.status);
   const html = await page.clone().text();
-  const files = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"#]+)"/g)]
+  files.push(...[...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"#]+)"/g)]
     .map((m) => new URL(m[1], HOME).href)
-    .filter((url) => url.startsWith(HOME));
-  files.push(new URL("assets/couch-view.webp", HOME).href);
-  const cache = await caches.open(CACHE);
-  await Promise.all([...new Set(files)].map(async (url) => {
-    const res = await fetch(url, { cache: "no-cache" });
-    if (!res.ok) throw new Error(url + " " + res.status);
-    await cache.put(url, res);
-  }));
-  await cache.put(HOME, page);
+    .filter((url) => url.startsWith(HOME)));
+  await Promise.all([...new Set(files)].map((url) => saveFile(cache, url)));
+  await cache.put(address, page);
+}
+
+async function saveFile(cache, url) {
+  const res = await fetch(url, { cache: "no-cache" });
+  if (!res.ok) throw new Error(url + " " + res.status);
+  await cache.put(url, res);
+}
+
+// Drawings listed in art/packs.js that have no copy yet, so the art switch works offline too.
+async function saveDrawings(cache) {
+  const list = await (await cache.match(PACKS)).text();
+  const packs = JSON.parse(list.slice(list.indexOf("= [") + 2, list.lastIndexOf("]") + 1));
+  const urls = packs.flatMap((p) => p.files.map((f) => HOME + "art/" + p.folder + "/" + f));
+  await Promise.allSettled(urls.map(async (url) => { if (!await cache.match(url)) await saveFile(cache, url); }));
 }
 
 self.addEventListener("fetch", (event) => {
@@ -47,17 +65,17 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || !(url.origin + url.pathname).startsWith(HOME)) return;
   const file = url.origin + url.pathname;
   const isPage = req.mode === "navigate";
-  if (isPage && file !== HOME && file !== HOME + "index.html") return;
-  event.respondWith(isPage ? openPage(event) : loadFile(event, file));
+  if (isPage && ![HOME, HOME + "index.html", ART_PAGE].includes(file)) return;
+  event.respondWith(isPage ? openPage(event, file === ART_PAGE ? ART_PAGE : HOME) : loadFile(event, file));
 });
 
-async function openPage(event) {
+async function openPage(event, address) {
   const cache = await caches.open(CACHE);
-  const saved = await cache.match(HOME);
+  const saved = await cache.match(address);
   try {
-    const res = await fromNetwork(HOME, saved);
+    const res = await fromNetwork(address, saved);
     if (res.ok) {
-      event.waitUntil(cache.put(HOME, res.clone()));
+      event.waitUntil(cache.put(address, res.clone()));
       return res;
     }
     if (!saved) return res;
@@ -74,7 +92,10 @@ async function loadFile(event, file) {
   if (saved && offlineClients.has(event.clientId)) return saved;
   try {
     const res = await fromNetwork(file, null);
-    if (res.ok) event.waitUntil(cache.put(file, res.clone()));
+    if (res.ok) {
+      const kept = cache.put(file, res.clone());
+      event.waitUntil(file === PACKS ? kept.then(() => saveDrawings(cache)).catch(() => {}) : kept);
+    }
     return res.ok || !saved ? res : saved;
   } catch (err) {
     if (saved) return saved;

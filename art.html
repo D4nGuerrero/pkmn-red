@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sprite browser</title>
+  <meta name="theme-color" content="#2a1d4f" />
+  <link rel="icon" type="image/png" href="icons/lilac-icon-192.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html { background: #1d1533; color: #fbf6ff; font: 15px/1.45 system-ui, sans-serif; color-scheme: dark; }
+    button, input { font: inherit; color: inherit; }
+    button { min-height: 42px; padding: 6px 14px; border: 1px solid #8e76b8; border-radius: 10px; background: #3a2a5a; cursor: pointer; }
+    button:hover { border-color: #ebd5ff; }
+    :focus-visible { outline: 2px solid #ffe7a8; outline-offset: 2px; }
+    button[aria-pressed="true"], button.main { background: #d8baff; border-color: #d8baff; color: #23163d; font-weight: 600; }
+    canvas { image-rendering: pixelated; }
+
+    /* ---- Top ---- */
+    #top {
+      position: sticky; top: 0; z-index: 1; display: grid; gap: 10px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: #2a1d4f; border-bottom: 1px solid #57437f;
+    }
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    h1 { font-size: 19px; }
+    h2 { font-size: 18px; line-height: 1.25; }
+    .switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .switch button { min-height: 38px; padding: 4px 12px; }
+    #find { width: 100%; min-height: 42px; padding: 6px 12px; border: 1px solid #8e76b8; border-radius: 10px; background: #1d1533; font-size: 16px; }
+    #kinds { display: flex; gap: 6px; margin: 0 -12px; padding: 2px 12px; overflow-x: auto; scrollbar-width: none; }
+    #kinds button { flex: none; min-height: 36px; padding: 4px 12px; border-radius: 18px; }
+
+    /* ---- List ---- */
+    #count { padding: 10px 12px 0; color: #cdbfe6; font-size: 13px; }
+    #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding: 8px 12px calc(24px + env(safe-area-inset-bottom)); }
+    #list button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 6px; background: #281c47; border-color: #4a3870; font-size: 13px; line-height: 1.25; }
+    #list button.mine { border-color: #ffe7a8; }
+    .thumb { display: flex; align-items: center; justify-content: center; width: 100%; height: 84px; border-radius: 6px; overflow: hidden; }
+    .thumb canvas { max-width: 100%; }
+    .tag { color: #ffe7a8; font-size: 12px; }
+    /* See-through parts */
+    .thumb, #sheet, #moving { background: repeating-conic-gradient(#cfc8dc 0 25%, #eeeaf4 0 50%) 0 0 / 16px 16px; }
+
+    /* ---- One piece ---- */
+    #piece { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: #1d1533; color: inherit; overflow: auto; overscroll-behavior: contain; }
+    #piece .inside { display: grid; gap: 14px; max-width: 760px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom)); }
+    #sheet { display: block; margin: 0 auto; border-radius: 4px; }
+    #moving { display: block; margin: 0 auto; border-radius: 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .actions button { flex: 1 1 auto; }
+    #said:not(:empty) { padding: 10px 12px; border-radius: 10px; background: #46340f; color: #ffe7a8; }
+    #said.good:not(:empty) { background: #153d2c; color: #bff5d6; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+    dt { color: #cdbfe6; }
+    dd { overflow-wrap: anywhere; }
+    #off { padding: 24px 16px; }
+    a { color: #d8baff; }
+    .small { color: #cdbfe6; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <p id="off" hidden>There is nothing to see here. <a href="./">Back to the game</a></p>
+  <header id="top">
+    <div class="bar">
+      <h1>Sprite browser</h1>
+      <button id="close" type="button" hidden>Back to game</button>
+    </div>
+    <div class="switch" id="show" role="group" aria-label="Art the game shows"></div>
+    <input id="find" type="search" placeholder="Search a name or a place" aria-label="Search the art" autocomplete="off" />
+    <div id="kinds" role="group" aria-label="Kinds of art"></div>
+  </header>
+  <p id="count" role="status"></p>
+  <main id="list"></main>
+
+  <dialog id="piece" aria-labelledby="p-label">
+    <div class="inside">
+      <div class="bar">
+        <h2 id="p-label"></h2>
+        <form method="dialog"><button type="submit">Close</button></form>
+      </div>
+      <div class="bar">
+        <div class="switch" id="p-which" role="group" aria-label="Version on this page">
+          <button id="p-original" type="button">Original</button>
+          <button id="p-mine" type="button">Mine</button>
+        </div>
+        <button id="p-grid" type="button" aria-pressed="true">Grid</button>
+      </div>
+      <canvas id="sheet"></canvas>
+      <p id="p-layout" class="small"></p>
+      <div class="actions">
+        <button id="p-save" type="button" class="main">Save PNG</button>
+        <button id="p-load" type="button">Load my PNG</button>
+        <button id="p-remove" type="button">Remove mine</button>
+      </div>
+      <input id="p-file" type="file" accept="image/png,.png" hidden />
+      <p id="said" role="status"></p>
+      <canvas id="moving"></canvas>
+      <dl>
+        <dt>Size</dt><dd id="p-size"></dd>
+        <dt>File</dt><dd id="p-name"></dd>
+        <dt id="p-seen-label">Seen in</dt><dd id="p-seen"></dd>
+      </dl>
+      <p id="p-note" class="small"></p>
+    </div>
+  </dialog>
+
+  <script src="js/pixel.js"></script>
+  <script src="js/tiles.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/pokemon_art.js"></script>
+  <script src="js/pokemon_art_hd2.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/maps.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="art/packs.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/art_browser.js"></script>
+</body>
+</html>

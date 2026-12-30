@@ -6,6 +6,7 @@ window.Tiles = (function() {
     if (cache.has(key)) return cache.get(key);
     const b = Pixel.createBuffer(16, 16);
     drawFn(b);
+    b.canvas.artKey = key; // art.js names the tile's PNG after this
     cache.set(key, b.canvas);
     return b.canvas;
   }
@@ -1252,5 +1253,30 @@ window.Tiles = (function() {
   function isGrass(code) { return code === "g" || code === "G" || code === "x"; }
   function isLedge(code) { return code === "L"; }
 
-  return { get, isSolid, isGrass, isLedge };
+  // Which look a map's tiles get.
+  function themeFor(mapId) {
+    if (!mapId) return "default";
+    if (mapId === "pewter_gym") return "gym_rock";
+    if (mapId === "cerulean_gym") return "gym_water";
+    if (mapId === "vermilion_gym") return "gym_electric";
+    if (mapId === "celadon_gym") return "gym_grass";
+    if (mapId === "fuchsia_gym") return "gym_poison";
+    if (mapId === "saffron_gym") return "gym_psychic";
+    if (mapId === "cinnabar_gym") return "gym_fire";
+    if (mapId === "viridian_gym") return "gym_ground";
+    if (mapId === "fighting_dojo") return "dojo";
+    if (mapId.includes("pokecenter") || mapId.includes("center") || mapId === "indigo_plateau_lobby") return "center";
+    if (mapId.includes("mart") || mapId.includes("dept")) return "mart";
+    if (mapId.includes("lab") || mapId.includes("museum")) return "lab";
+    if (mapId.includes("mansion")) return "mansion";
+    if (mapId.includes("house") || mapId.includes("fan_club") || mapId.includes("daycare") || mapId.includes("warden") || mapId.includes("bill") || mapId.includes("fuji") || mapId.includes("copycat") || mapId.includes("bike_shop")) return "house";
+    if (mapId === "route_12" || mapId === "route_13") return "route_pier";
+    if (mapId === "route_14" || mapId === "route_15") return "route_coast";
+    if (mapId === "route_16" || mapId === "route_17" || mapId === "route_18") return "route_cycling";
+    if (mapId === "route_19" || mapId === "route_20" || mapId === "route_21") return "route_sea";
+    if (/^route_(5|6|7|8|9|10|11)$/.test(mapId)) return "route_mid";
+    return "default";
+  }
+
+  return { get, themeFor, isSolid, isGrass, isLedge };
 })();

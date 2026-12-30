@@ -134,8 +134,17 @@
     });
   }
 
+  const art = byId("nt-art");
+  art.append(new Option("ORIGINAL", "original"), ...Art.packs.map((p) => new Option(p.name, p.folder)));
+  art.addEventListener("change", () => Art.choose(art.value));
+  const showArtChoice = () => { art.value = Art.show; };
+  Art.onChange(showArtChoice);
+  byId("nt-art-tools").hidden = !Art.dev;
+  byId("nt-sprites").addEventListener("click", Art.openBrowser);
+
   function openMenu() {
     if (menu.open) return;
+    showArtChoice();
     window.GameInput.clear();
     minutes.value = options.autoSaveMinutes;
     refreshTopOffsetValue();

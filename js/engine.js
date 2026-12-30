@@ -3309,7 +3309,7 @@
   // ---- INPUT HANDLING (Keyboard + Gamepad) ----
   const held = {};
   window.addEventListener("keydown", (e) => {
-    if (secretMenu.open) return;
+    if (secretMenu.open || Art.browserOpen) return;
     if ((e.code === "Enter" || e.code === "Space") && e.target instanceof Element &&
         e.target.closest(".nontendo-logo, #gb-extra-controls, #extra-ff, #extra-ff-desktop")) return;
     GameAudio.unlock();
@@ -3429,7 +3429,9 @@
     }
 
     if (game.mode === "options") {
-      const rows = 7; // 0:TEXT SPEED, 1:BATTLE SCENE, 2:SOUND, 3:GB FRAME, 4:DAY TINT, 5:JUKEBOX, 6:BACK
+      // 0:TEXT SPEED, 1:BATTLE SCENE, 2:SOUND, 3:GB FRAME, 4:DAY TINT, 5:ART, 6:SPRITES, 7:JUKEBOX, 8:BACK
+      const rows = Art.dev ? 9 : 7; // ART and SPRITES are only there in dev mode
+      const row = Art.dev || game.optIdx < 5 ? game.optIdx : game.optIdx + 2;
       if (code === "ArrowUp" || code === "KeyW") {
         game.optIdx = (game.optIdx + rows - 1) % rows;
         GameAudio.sfx("blip");
@@ -3441,32 +3443,40 @@
         game.mode = game.optReturnMode || "main_menu";
       } else if (code === "ArrowLeft" || code === "KeyA" || code === "ArrowRight" || code === "KeyD" || isA) {
         const dir = (code === "ArrowLeft" || code === "KeyA") ? -1 : 1;
-        if (game.optIdx === 0) {
+        if (row === 0) {
           const sp = ["SLOW", "NORMAL", "FAST"];
           options.textSpeed = sp[(sp.indexOf(options.textSpeed) + dir + sp.length) % sp.length];
           GameAudio.sfx("blip"); saveOptions();
-        } else if (game.optIdx === 1) {
+        } else if (row === 1) {
           options.battleAnim = !options.battleAnim;
           GameAudio.sfx("blip"); saveOptions();
-        } else if (game.optIdx === 2) {
+        } else if (row === 2) {
           options.muted = !options.muted;
           GameAudio.setMuted(options.muted);
           if (!options.muted) GameAudio.sfx("blip");
           saveOptions();
-        } else if (game.optIdx === 3) {
+        } else if (row === 3) {
           const fm = ["auto", "on", "off"];
           options.frameMode = fm[(fm.indexOf(options.frameMode) + dir + fm.length) % fm.length];
           if (window.MobileFrame) window.MobileFrame.setMode(options.frameMode);
           GameAudio.sfx("blip"); saveOptions();
-        } else if (game.optIdx === 4) {
+        } else if (row === 4) {
           const dt = ["off", "subtle", "full"];
           options.dayTint = dt[(dt.indexOf(options.dayTint || "subtle") + dir + dt.length) % dt.length];
           GameAudio.sfx("blip"); saveOptions();
-        } else if (game.optIdx === 5 && isA) {
+        } else if (row === 5) {
+          const shows = ["original", ...Art.packs.map((p) => p.folder)];
+          Art.choose(shows[(shows.indexOf(Art.show) + dir + shows.length) % shows.length]);
+          GameAudio.sfx("blip");
+        } else if (row === 6 && isA) {
+          GameAudio.sfx("confirm");
+          window.GameInput.clear();
+          Art.openBrowser();
+        } else if (row === 7 && isA) {
           GameAudio.sfx("confirm");
           game.jukeIdx = 0;
           game.mode = "jukebox";
-        } else if (game.optIdx === 6 && isA) {
+        } else if (row === 8 && isA) {
           GameAudio.sfx("confirm");
           game.mode = game.optReturnMode || "main_menu";
         }
@@ -4425,6 +4435,7 @@
     // Blinking PRESS START bar
     Pixel.drawBox(ctx, 88, 199, 144, 28, { bg: "#151a2e", borderOuter: "#0a0d18", borderMid: "#526b96", borderLight: "#9ab3db", accent: "#e8545e" });
     const blink = Math.floor(game.time * 2.8) % 2 === 0;
+    if (Art.dev) Pixel.drawText(ctx, "DEV", 296, 6, "#ffe066", 1, "#181436");
     Pixel.drawText(ctx, "PRESS START", 126, 209, blink ? "#ffe066" : "#f5f7ff", 1, "#0a0d18");
   }
 
@@ -4600,43 +4611,51 @@
     Pixel.drawText(ctx, "OPTION", 14, 7, "#ffe58a", 1, "#1e0e38");
     Pixel.drawText(ctx, "L/R: CHANGE  B: BACK", 174, 7, "#d8c8ff", 1);
 
+    const artChoices = ["ORIGINAL", ...Art.packs.map((p) => p.name)];
+    const artNow = Art.show === "original" ? "ORIGINAL" : Art.pack.name;
     const rows = [
       { label: "TEXT SPEED",   choices: ["SLOW", "NORMAL", "FAST"], val: options.textSpeed },
       { label: "BATTLE SCENE", choices: ["ON", "OFF"],              val: options.battleAnim ? "ON" : "OFF" },
       { label: "SOUND",        choices: ["ON", "MUTE"],             val: options.muted ? "MUTE" : "ON" },
       { label: "GB FRAME",     choices: ["AUTO", "ON", "OFF"],      val: options.frameMode.toUpperCase() },
       { label: "DAY TINT",     choices: ["OFF", "SUBTLE", "FULL"],  val: (options.dayTint || "subtle").toUpperCase() },
+      ...(Art.dev ? [
+        { label: "ART",        choices: artChoices.length > 3 ? [artNow] : artChoices, val: artNow },
+        { label: "SPRITES",    choices: ["A: LOOK THROUGH THE ART"], val: "" }
+      ] : []),
       { label: "JUKEBOX",      choices: ["A: OPEN SOUND TEST"],     val: "" }
     ];
 
+    // Two more rows in dev mode, so they sit closer together.
+    const [top, step, high, pad] = Art.dev ? [26, 23, 21, 7] : [27, 30, 27, 10];
     rows.forEach((r, idx) => {
-      const y = 27 + idx * 30;
+      const y = top + idx * step;
       const sel = game.optIdx === idx;
-      Pixel.drawBox(ctx, 12, y, 296, 27, {
+      Pixel.drawBox(ctx, 12, y, 296, high, {
         bg: sel ? "#faf5ff" : "#ffffff",
         borderOuter: sel ? "#4c2a85" : "#181a24",
         borderMid: sel ? "#7c4dff" : "#4a5568",
         borderLight: "#cbd5e0",
         accent: "#7c4dff"
       });
-      Pixel.drawText(ctx, (sel ? "> " : "  ") + r.label, 20, y + 10, sel ? "#4c2a85" : "#181a24", 1);
+      Pixel.drawText(ctx, (sel ? "> " : "  ") + r.label, 20, y + pad, sel ? "#4c2a85" : "#181a24", 1);
       r.choices.forEach((c, ci) => {
         const cx = 128 + ci * 62;
         const active = c === r.val;
         if (active) {
           ctx.fillStyle = "#4c2a85";
-          ctx.fillRect(cx - 4, y + 7, c.length * 6 + 8, 13);
+          ctx.fillRect(cx - 4, y + pad - 3, c.length * 6 + 8, 13);
         }
-        Pixel.drawText(ctx, c, cx, y + 10, active ? "#ffe58a" : "#718096", 1);
+        Pixel.drawText(ctx, c, cx, y + pad, active ? "#ffe58a" : "#718096", 1);
       });
     });
 
-    const backSel = game.optIdx === 6;
-    Pixel.drawBox(ctx, 110, 210, 100, 24, {
+    const backSel = game.optIdx === rows.length;
+    Pixel.drawBox(ctx, 110, Art.dev ? 213 : 210, 100, Art.dev ? 22 : 24, {
       bg: backSel ? "#4c2a85" : "#ffffff",
       borderOuter: "#181a24", borderMid: "#7c4dff", borderLight: "#cbd5e0", accent: "#ffe58a"
     });
-    Pixel.drawText(ctx, (backSel ? "> " : "  ") + "DONE", 142, 218, backSel ? "#ffe58a" : "#181a24", 1);
+    Pixel.drawText(ctx, (backSel ? "> " : "  ") + "DONE", 142, Art.dev ? 220 : 218, backSel ? "#ffe58a" : "#181a24", 1);
   }
 
   function drawJukebox() {
@@ -4702,32 +4721,8 @@
     drawDialogAndChoice();
   }
 
-  function getMapTheme(mapId) {
-    if (!mapId) return "default";
-    if (mapId === "pewter_gym") return "gym_rock";
-    if (mapId === "cerulean_gym") return "gym_water";
-    if (mapId === "vermilion_gym") return "gym_electric";
-    if (mapId === "celadon_gym") return "gym_grass";
-    if (mapId === "fuchsia_gym") return "gym_poison";
-    if (mapId === "saffron_gym") return "gym_psychic";
-    if (mapId === "cinnabar_gym") return "gym_fire";
-    if (mapId === "viridian_gym") return "gym_ground";
-    if (mapId === "fighting_dojo") return "dojo";
-    if (mapId.includes("pokecenter") || mapId.includes("center") || mapId === "indigo_plateau_lobby") return "center";
-    if (mapId.includes("mart") || mapId.includes("dept")) return "mart";
-    if (mapId.includes("lab") || mapId.includes("museum")) return "lab";
-    if (mapId.includes("mansion")) return "mansion";
-    if (mapId.includes("house") || mapId.includes("fan_club") || mapId.includes("daycare") || mapId.includes("warden") || mapId.includes("bill") || mapId.includes("fuji") || mapId.includes("copycat") || mapId.includes("bike_shop")) return "house";
-    if (mapId === "route_12" || mapId === "route_13") return "route_pier";
-    if (mapId === "route_14" || mapId === "route_15") return "route_coast";
-    if (mapId === "route_16" || mapId === "route_17" || mapId === "route_18") return "route_cycling";
-    if (mapId === "route_19" || mapId === "route_20" || mapId === "route_21") return "route_sea";
-    if (/^route_(5|6|7|8|9|10|11)$/.test(mapId)) return "route_mid";
-    return "default";
-  }
-
   function drawOverworld() {
-    const mapTheme = getMapTheme(game.mapId);
+    const mapTheme = Tiles.themeFor(game.mapId);
     let map = currentMap();
     if (!map || !map.grid || !map.grid.length) {
       // Guard: an unknown map id (bad save, stale fly target) must not crash the render loop.
@@ -4812,7 +4807,8 @@
         } else {
           const nx = n.x * 16 - camX, ny = n.y * 16 - 4 - camY;
           ctx.drawImage(Sprites.getOverworld(n.style, n.dir || "down", 0), nx, ny);
-          if ((n.dir || "down") === "down" && ((Math.floor(game.time * 4 + n.x * 3 + n.y * 7) % 24) === 0)) {
+          // Blink, at the original eyes: a drawing from the art pack has its own face.
+          if ((n.dir || "down") === "down" && !Art.replaced("character_" + n.style, 16, 20, 3, 4) && ((Math.floor(game.time * 4 + n.x * 3 + n.y * 7) % 24) === 0)) {
             ctx.fillStyle = "#f2c29b";
             ctx.fillRect(nx + 5, ny + 7, 2, 1); ctx.fillRect(nx + 9, ny + 7, 2, 1);
           }
@@ -5917,7 +5913,7 @@
   function loop(now) {
     const elapsed = Math.max(0, now - lastT);
     lastT = now;
-    const paused = secretMenu.open || document.hidden;
+    const paused = secretMenu.open || Art.browserOpen || document.hidden;
     pollGamepad(paused);
     if (!paused) {
       if (saveModes.has(game.mode) || game.mode === "battle" || game.mode === "forget_move") {
@@ -5938,7 +5934,7 @@
 
   window.GameInput = {
     press(code) {
-      if (secretMenu.open) return;
+      if (secretMenu.open || Art.browserOpen) return;
       GameAudio.unlock();
       held[code] = true;
       onKeyPress(code);

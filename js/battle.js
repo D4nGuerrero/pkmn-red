@@ -701,6 +701,11 @@ window.Battle = (function() {
     }
   }
 
+  // Every background a battle can have, for the sprite browser.
+  const SCENES = ["grass", "indoor", "forest", "cave", "water", "tower", "building",
+    "gym_rock", "gym_water", "gym_electric", "gym_grass", "gym_poison", "gym_psychic", "gym_fire", "gym_ground",
+    "e4_ice", "e4_fight", "e4_ghost", "e4_dragon", "champion"];
+
   function drawBackground(ctx, biome, time) {
     const t = time || 0;
     // Helper: dithered horizontal band transition
@@ -1075,7 +1080,9 @@ window.Battle = (function() {
     ctx.save();
     ctx.translate(sx, sy);
 
-    drawBackground(ctx, state.biome, time);
+    const scene = Art.scene(state.biome);
+    if (scene) ctx.drawImage(scene, 0, 0);
+    else drawBackground(ctx, state.biome, time);
 
     const pm = pMon(), em = eMon();
     // Subtle idle breathing bob + gentle horizontal sway
@@ -1253,5 +1260,5 @@ window.Battle = (function() {
 
   function isActive() { return !!state; }
 
-  return { start, update, draw, handleKey, isActive, getState: () => state };
+  return { start, update, draw, handleKey, isActive, getState: () => state, SCENES, drawBackground };
 })();
