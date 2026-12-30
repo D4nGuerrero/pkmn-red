@@ -3307,6 +3307,23 @@
   }
 
   // ---- INPUT HANDLING (Keyboard + Gamepad) ----
+  const fightEnd = 9.2;
+
+  function startCharizardIntro() {
+    game.bootT = fightEnd;
+    GameAudio.stopMusic();
+  }
+
+  function finishBootIntro() {
+    CharizardIntro.hide();
+    game.mode = "title";
+    GameAudio.playMusic("title");
+  }
+
+  canvas.addEventListener("click", () => {
+    if (game.mode === "boot_intro") GameAudio.unlock();
+  });
+
   const held = {};
   window.addEventListener("keydown", (e) => {
     if (secretMenu.open || Art.browserOpen) return;
@@ -3368,11 +3385,7 @@
     const isB = code === "KeyX" || code === "Escape" || code === "Backspace";
 
     if (game.mode === "boot_intro") {
-      if (isA || isB) {
-        GameAudio.sfx("confirm");
-        game.mode = "title";
-        GameAudio.playMusic("title");
-      }
+      if ((isA || isB) && game.bootT < fightEnd) startCharizardIntro();
       return;
     }
 
@@ -3976,7 +3989,10 @@
   // ---- UPDATE LOOP ----
   let lastT = performance.now();
   let fastForward = false;
-  document.addEventListener("visibilitychange", () => { lastT = performance.now(); });
+  document.addEventListener("visibilitychange", () => {
+    lastT = performance.now();
+    if (document.hidden) GameAudio.stopIntroSound();
+  });
   function update(dt) {
     game.time += dt;
     if (game.titleLegendBurst > 0) game.titleLegendBurst = Math.max(0, game.titleLegendBurst - dt);
@@ -4052,6 +4068,11 @@
     }
 
     if (game.mode === "boot_intro") {
+      if (game.bootT >= fightEnd) {
+        game.bootT += dt;
+        if (game.bootT - fightEnd >= CharizardIntro.duration) finishBootIntro();
+        return;
+      }
       game.bootT += dt;
       if (game.bootT >= 0.45 && !game.bootStarSfx) {
         game.bootStarSfx = true;
@@ -4061,10 +4082,7 @@
         game.bootClashSfx = true;
         GameAudio.sfx("clash");
       }
-      if (game.bootT >= 9.2) {
-        game.mode = "title";
-        GameAudio.playMusic("title");
-      }
+      if (game.bootT >= fightEnd) startCharizardIntro();
       return;
     }
 
@@ -4176,6 +4194,10 @@
   // ---- RENDERERS ----
   function drawBootIntro() {
     const t = game.bootT;
+    if (t >= fightEnd) {
+      CharizardIntro.draw(ctx, t - fightEnd);
+      return;
+    }
     // Phase 1 (0.0 - 3.4s): Game Freak–style Shooting Star & Studio Crest
     if (t < 3.4) {
       ctx.fillStyle = "#0a0d1c";
@@ -4241,6 +4263,7 @@
         Pixel.drawText(ctx, "PRESENTS", 132, 142, "#ffe066", 1, "#1e1642");
         ctx.restore();
       }
+      if (GameAudio.needsGesture()) Pixel.drawText(ctx, "TAP SCREEN FOR SOUND", 100, 219, "#bcb5e0", 1);
       // Fade to black at end of Phase 1
       if (t > 2.95) {
         ctx.fillStyle = "rgba(0,0,0," + Math.min(1, (t - 2.95) / 0.45).toFixed(2) + ")";
@@ -4347,9 +4370,9 @@
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, 320, 34);
     ctx.fillRect(0, 206, 320, 34);
-    Pixel.drawText(ctx, "PRESS START TO SKIP", 104, 219, "#6e688c", 1);
+    Pixel.drawText(ctx, GameAudio.needsGesture() ? "TAP SCREEN FOR SOUND" : "PRESS START TO SKIP", 100, 219, "#bcb5e0", 1);
 
-    // White flash into Title Screen (5.15s - 5.8s)
+    // White flash into the last part of the intro.
     if (bt > 5.15) {
       ctx.fillStyle = "rgba(255,255,255," + Math.min(1, (bt - 5.15) / 0.65).toFixed(2) + ")";
       ctx.fillRect(0, 0, 320, 240);
@@ -5914,6 +5937,7 @@
     const elapsed = Math.max(0, now - lastT);
     lastT = now;
     const paused = secretMenu.open || Art.browserOpen || document.hidden;
+    if (paused && game.mode === "boot_intro") GameAudio.stopIntroSound();
     pollGamepad(paused);
     if (!paused) {
       if (saveModes.has(game.mode) || game.mode === "battle" || game.mode === "forget_move") {
@@ -5926,6 +5950,9 @@
         update(dt);
         if (options.autoSaveEnabled && autoSaveElapsed >= options.autoSaveMinutes * 60_000 &&
             now >= nextAutoSaveAttempt && canSaveNow() && !saveGame()) nextAutoSaveAttempt = now + 5000;
+      }
+      if (game.mode === "boot_intro" && game.bootT >= fightEnd) {
+        CharizardIntro.update(game.bootT - fightEnd, steps);
       }
       render();
     }

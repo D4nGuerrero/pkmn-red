@@ -195,6 +195,45 @@ window.GameAudio = (function() {
     currentTrack = null;
   }
 
+  // One-shot creature effects. The animation supplies the playhead so a skip,
+  // pause or late audio unlock cannot leave a cry queued behind the title.
+  let introSource = null;
+  let introBuffer = null;
+  function stopIntroSound() {
+    if (introSource) introSource.stop();
+    introSource = null;
+  }
+
+  function playIntroSound(time, breathAt, end, speed) {
+    if (muted || ctx?.state !== "running" || time < 0 || time >= end) return;
+    if (!introBuffer) {
+      const rate = ctx.sampleRate;
+      introBuffer = ctx.createBuffer(1, Math.ceil(rate * end), rate);
+      const samples = introBuffer.getChannelData(0);
+      let phase = 0, rumble = 0, hiss = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / rate;
+        const wind = Math.random() * 2 - 1;
+        rumble += 0.032 * (wind - rumble);
+        hiss += 0.36 * (wind - hiss);
+        const pitch = 83 + 135 * Math.exp(-20 * (t - 0.26) ** 2) + 11 * Math.sin(t * 93) + 38 * rumble;
+        phase += Math.PI * 2 * pitch / rate;
+        const growl = Math.sin(phase + 1.9 * Math.sin(phase * 0.51)) + 0.38 * Math.sin(phase * 2.04);
+        const cry = Math.min(1, t * 14) * Math.max(0, 1 - t / 1.08) ** 0.6;
+        const fire = Math.max(0, Math.min(1, (t - breathAt) * 12, (end - t) * 2.6));
+        const rush = (rumble * 3.2 + hiss * 0.32) * (0.9 + 0.1 * Math.sin(t * 37));
+        samples[i] = 0.24 * Math.tanh((growl + hiss * 0.3) * cry + rush * fire * 1.7);
+      }
+    }
+    if (!introSource) {
+      introSource = ctx.createBufferSource();
+      introSource.buffer = introBuffer;
+      introSource.connect(ctx.destination);
+      introSource.start(0, time);
+    }
+    introSource.playbackRate.value = speed;
+  }
+
   function sfx(kind) {
     if (muted) return;
     switch (kind) {
@@ -242,12 +281,14 @@ window.GameAudio = (function() {
 
   function setMuted(m) {
     muted = !!m;
+    if (muted) stopIntroSound();
     const btn = document.getElementById("btn-mute");
     if (btn) btn.textContent = muted ? "Audio: OFF" : "Audio: ON";
   }
 
   function isMuted() { return muted; }
   function unlock() { ensureCtx(); }
+  function needsGesture() { return !muted && ctx?.state === "suspended"; }
 
-  return { playMusic, stopMusic, sfx, setMuted, isMuted, unlock };
+  return { playMusic, stopMusic, sfx, setMuted, isMuted, unlock, needsGesture, playIntroSound, stopIntroSound };
 })();

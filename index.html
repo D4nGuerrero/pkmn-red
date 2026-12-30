@@ -59,6 +59,12 @@
       border: 2px solid #080a10;
       touch-action: none;
     }
+    #intro-effects {
+      position: fixed;
+      z-index: 8;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
     #hud-bar {
       margin-top: 10px;
       display: flex;
@@ -1535,6 +1541,7 @@
       });
     }
   </script>
+  <canvas id="intro-effects" width="560" height="520" hidden aria-hidden="true"></canvas>
   <script src="js/audio.js"></script>
   <script src="js/pixel.js"></script>
   <script src="js/tiles.js"></script>
@@ -1548,6 +1555,7 @@
   <script src="art/packs.js"></script>
   <script src="js/art.js"></script>
   <script src="js/mobile_frame.js"></script>
+  <script src="js/charizard_intro.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/nontendo.js"></script>
 </body>
