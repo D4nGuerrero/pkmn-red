@@ -5,16 +5,18 @@
 // that piece they return the drawing, and in every other case they return the original. The
 // originals keep their own caches, so switching back is instant.
 //
-// Drawings come from two places. art/packs.js lists the PNGs that are part of the game. The
-// sprite browser (art.html) can also load one on this device only, to try it: that copy is kept in
-// IndexedDB, away from the saves in localStorage, and wins over the file of the same name.
+// Drawings come from the folders listed in art/packs.js:
+// - art/game/ is finished art. Every player sees it, always.
+// - The other folders are packs for trying things out, on top of the finished art, in dev mode only.
+//   The sprite browser (art.html) can also load a PNG into a pack on this device only. That copy is
+//   kept in IndexedDB, away from the saves in localStorage, and wins over the file of the same name.
 //
-// All of this is only there in dev mode: open the game with ?dev at the end of its address to turn
-// it on, and ?dev=0 to turn it off. The device remembers, because the installed app has no address
-// bar. With dev mode off everyone sees the original art; nothing that was loaded is deleted.
-// This hides the tools, it does not lock them.
+// Dev mode: open the game with ?dev at the end of its address to turn it on, and ?dev=0 to turn it
+// off. The device remembers, because the installed app has no address bar. It brings the ART switch
+// (the art drawn in code, the game as players see it, or a pack) and the sprite browser. With dev
+// mode off nothing that was loaded is deleted. This hides the tools, it does not lock them.
 window.Art = (function() {
-  const KEY = "pokemon_red_art_v1"; // { show: "original" | pack folder, pack: last pack shown, rev }
+  const KEY = "pokemon_red_art_v1"; // { show: "code" | "game" | pack folder, pack: last pack shown, rev }
   const DEV_KEY = "pokemon_red_dev";
   const dev = readDev();
   function readDev() {
@@ -28,8 +30,11 @@ window.Art = (function() {
   }
   const DIRS = ["down", "up", "left", "right"];
   const listed = Array.isArray(window.ART_PACKS)
-    ? window.ART_PACKS.filter((p) => p && /^[\w-]+$/.test(p.folder) && p.folder !== "original") : [];
-  const packs = listed.length ? listed : [{ folder: "mine", name: "MINE", files: [] }];
+    ? window.ART_PACKS.filter((p) => p && /^[\w-]+$/.test(p.folder) && p.folder !== "code") : [];
+  const finished = listed.find((p) => p.folder === "game");
+  const packs = listed.filter((p) => p !== finished);
+  if (!packs.length) packs.push({ folder: "mine", name: "MINE", files: [] });
+  const shows = [["code", "ORIGINAL"], ["game", "GAME"], ...packs.map((p) => [p.folder, p.name])];
   const original = {
     character: Sprites.getOverworld,
     portrait: Sprites.getPortrait,
@@ -44,16 +49,15 @@ window.Art = (function() {
   function readChoice() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (_) {}
-    const known = (f) => packs.some((p) => p.folder === f);
-    const pack = saved && known(saved.pack) ? saved.pack : packs[0].folder;
-    return { show: dev && saved && known(saved.show) ? saved.show : "original", pack };
+    const pack = saved && packs.some((p) => p.folder === saved.pack) ? saved.pack : packs[0].folder;
+    return { show: dev && saved && shows.some(([id]) => id === saved.show) ? saved.show : "game", pack };
   }
   function saveChoice() {
     try { localStorage.setItem(KEY, JSON.stringify({ ...choice, rev: Date.now() })); } catch (_) {}
   }
   function choose(show) {
     if (!dev) return Promise.resolve();
-    choice = { show, pack: show === "original" ? choice.pack : show };
+    choice = { show, pack: packs.some((p) => p.folder === show) ? show : choice.pack };
     saveChoice();
     return load();
   }
@@ -83,10 +87,12 @@ window.Art = (function() {
   }
 
   // ---- Loading ----
-  let sheets = new Map(); // piece name -> { image, from: "device" | "game", cells }
+  // piece name -> { image, from: "device" | "files", cells }
+  let gameSheets = new Map(); // finished art
+  let sheets = new Map();     // the chosen pack
   const tilesNow = new Map(); // tile's own key -> what to draw for it, until the next load
   let loading = 0;
-  let wantSheets = false; // the sprite browser shows the pack's drawings even while the game shows the originals
+  let wantSheets = false; // the sprite browser shows the pack's drawings even while the game doesn't
   const listeners = [];
 
   function readImage(src) {
@@ -102,23 +108,31 @@ window.Art = (function() {
     try { return await readImage(url); } finally { URL.revokeObjectURL(url); }
   }
 
+  // Files of a pack. A missing or broken one just leaves the art under it in place.
+  async function readFiles(pack, skip = new Map()) {
+    const found = new Map();
+    await Promise.allSettled((pack && Array.isArray(pack.files) ? pack.files : []).map(async (file) => {
+      const name = String(file).replace(/\.png$/i, "");
+      if (!skip.has(name)) found.set(name, { image: await readImage("art/" + pack.folder + "/" + file), from: "files", cells: new Map() });
+    }));
+    return found;
+  }
+
   async function load() {
     const turn = ++loading;
-    const next = new Map();
-    if (choice.show !== "original" || wantSheets) {
+    let next = new Map();
+    if (packs.some((p) => p.folder === choice.show) || wantSheets) {
       const pack = packs.find((p) => p.folder === choice.pack);
       const device = await readDevice(pack.folder);
-      const jobs = (Array.isArray(pack.files) ? pack.files : [])
-        .map((file) => [String(file).replace(/\.png$/i, ""), "art/" + pack.folder + "/" + file])
-        .filter(([name]) => !device.has(name))
-        .map(async ([name, src]) => next.set(name, { image: await readImage(src), from: "game", cells: new Map() }));
-      for (const [name, blob] of device) {
-        jobs.push(readBlob(blob).then((image) => next.set(name, { image, from: "device", cells: new Map() })));
-      }
-      await Promise.allSettled(jobs); // a missing or broken file just leaves the original in place
+      next = await readFiles(pack, device);
+      await Promise.allSettled([...device].map(async ([name, blob]) =>
+        next.set(name, { image: await readBlob(blob), from: "device", cells: new Map() })));
     }
     if (turn !== loading) return;
     sheets = next;
+    changed();
+  }
+  function changed() {
     tilesNow.clear();
     for (const fn of listeners) fn();
   }
@@ -142,11 +156,14 @@ window.Art = (function() {
   }
 
   // ---- Finding a drawing ----
-  // One drawing out of a sheet, or null when there is none or the sheet has the wrong size.
+  // The folders to look in, first one first: the pack being tried, then the finished art.
+  const layers = () => choice.show === "code" ? [] : choice.show === "game" ? [gameSheets] : [sheets, gameSheets];
+
+  // One drawing out of a sheet, or null when there is none of the right size.
   function cell(name, w, h, col = 0, row = 0, cols = 1, rows = 1) {
-    if (choice.show === "original") return null;
-    const sheet = sheets.get(name);
-    if (!sheet || sheet.image.width !== w * cols || sheet.image.height !== h * rows) return null;
+    const sheet = layers().map((l) => l.get(name))
+      .find((s) => s && s.image.width === w * cols && s.image.height === h * rows);
+    if (!sheet) return null;
     const at = col + "," + row;
     if (!sheet.cells.has(at)) {
       const c = Pixel.makeCanvas(w, h);
@@ -192,18 +209,20 @@ window.Art = (function() {
   Sprites.getPortrait = (who) => swap(original.portrait(who), "portrait_" + who);
   Tiles.get = (code, frame = 0, x = 0, y = 0, theme = "default") => {
     const orig = original.tile(code, frame, x, y, theme);
-    if (choice.show === "original") return orig;
     if (!tilesNow.has(orig.artKey)) tilesNow.set(orig.artKey, findTile(orig, code, theme));
     return tilesNow.get(orig.artKey);
   };
   function findTile(orig, code, theme) {
-    // Comparing looks takes a moment, so only do it for kinds of tile that the pack has at all.
+    // Comparing looks takes a moment, so only do it for kinds of tile that have a drawing at all.
     const kind = "tile_" + orig.artKey.replace(/_\d$/, "").replace(new RegExp("_" + theme + "$"), "");
-    if (![...sheets.keys()].some((name) => name.startsWith(kind))) return orig;
+    if (!layers().some((l) => [...l.keys()].some((name) => name.startsWith(kind)))) return orig;
     const { names, frames } = tileInfo(code, theme);
-    const name = names.find((n) => sheets.has(n));
     const n = /_(\d)$/.exec(orig.artKey);
-    return name ? swap(orig, name, n ? +n[1] : 0, 0, frames.length) : orig;
+    for (const name of names) {
+      const drawing = cell(name, orig.width, orig.height, n ? +n[1] : 0, 0, frames.length);
+      if (drawing) return drawing;
+    }
+    return orig;
   }
   const side = (id, back) => "pokemon_" + id + (back ? "_back" : "_front");
   PokemonArt.getSprite = (id, back = false) => swap(original.pokemon(id, back), side(id, back));
@@ -247,14 +266,19 @@ window.Art = (function() {
     dialog.showModal();
   }
 
-  if (choice.show !== "original") load();
+  // The game waits for this before its first picture, so nobody sees the old art first.
+  const ready = Promise.all([
+    readFiles(finished).then((found) => { gameSheets = found; changed(); }),
+    load()
+  ]);
 
   return {
-    dev, packs, original, themes, singles, tileInfo, readBlob, load, choose, put, remove, openBrowser,
+    dev, ready, shows, packs, original, themes, singles, tileInfo, readBlob, load, choose, put, remove, openBrowser,
     get show() { return choice.show; },
     get pack() { return packs.find((p) => p.folder === choice.pack); },
     get browserOpen() { return !!dialog && dialog.open; },
-    sheet: (name) => sheets.get(name) || null,
+    sheet: (name) => sheets.get(name) || null,         // in the pack
+    gameSheet: (name) => gameSheets.get(name) || null, // finished
     // True when the game is showing a drawing in place of this character.
     replaced: (name, w, h, cols, rows) => !!cell(name, w, h, 0, 0, cols, rows),
     scene: (biome) => cell("scene_" + biome, 320, 174),

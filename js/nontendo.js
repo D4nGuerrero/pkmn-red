@@ -135,7 +135,7 @@
   }
 
   const art = byId("nt-art");
-  art.append(new Option("ORIGINAL", "original"), ...Art.packs.map((p) => new Option(p.name, p.folder)));
+  art.append(...Art.shows.map(([id, name]) => new Option(name, id)));
   art.addEventListener("change", () => Art.choose(art.value));
   const showArtChoice = () => { art.value = Art.show; };
   Art.onChange(showArtChoice);

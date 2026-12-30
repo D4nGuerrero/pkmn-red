@@ -148,8 +148,9 @@
     return c;
   }
   const fits = (p, image) => image.width === p.w * p.cols && image.height === p.h * p.rows;
-  function mineSheet(p) {
-    const sheet = Art.sheet(p.name);
+  const mineSheet = (p) => copySheet(p, Art.sheet(p.name));
+  const gameSheet = (p) => copySheet(p, Art.gameSheet(p.name)); // finished art that every player sees
+  function copySheet(p, sheet) {
     if (!sheet || !fits(p, sheet.image)) return null;
     const c = Pixel.makeCanvas(sheet.image.width, sheet.image.height);
     c.getContext("2d").drawImage(sheet.image, 0, 0);
@@ -170,11 +171,10 @@
   const searchText = new Map();
 
   function makeSwitch() {
-    const choices = [["original", "Original"], ...Art.packs.map((p) => [p.folder, plain(p.name.toLowerCase())])];
-    byId("show").replaceChildren("Game shows ", ...choices.map(([show, label]) => {
+    byId("show").replaceChildren("Game shows ", ...Art.shows.map(([show, label]) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = label;
+      b.textContent = plain(label.toLowerCase());
       b.setAttribute("aria-pressed", String(Art.show === show));
       b.addEventListener("click", () => Art.choose(show));
       return b;
@@ -193,7 +193,7 @@
   }
 
   function thumb(box, p) {
-    const sheet = mineSheet(p) || originalSheet(p);
+    const sheet = mineSheet(p) || gameSheet(p) || originalSheet(p);
     const c = document.createElement("canvas");
     enlarge(c, sheet, 0, 0, p.w, p.h, Math.max(1, Math.floor(80 / Math.max(p.w, p.h))));
     box.replaceChildren(c);
@@ -222,10 +222,10 @@
       box.piece = p;
       label.textContent = p.label;
       b.append(box, label);
-      if (isMine(p)) {
+      if (isMine(p) || gameSheet(p)) {
         const tag = document.createElement("span");
         tag.className = "tag";
-        tag.textContent = mineSheet(p) ? "Yours" : "Wrong size";
+        tag.textContent = !isMine(p) ? "In the game" : mineSheet(p) ? "Yours" : "Wrong size";
         b.append(tag);
       }
       b.addEventListener("click", () => openPiece(p));
@@ -238,7 +238,7 @@
 
   // ---- One piece ----
   const dialog = byId("piece");
-  let open = null, showMine = false, grid = true, timer = 0;
+  let open = null, version = "original", grid = true, timer = 0;
 
   function say(text, good = false) {
     byId("said").textContent = text;
@@ -247,27 +247,31 @@
 
   function openPiece(p) {
     open = p;
-    showMine = !!mineSheet(p);
+    version = mineSheet(p) ? "mine" : "game";
     say("");
     dialog.showModal();
     drawPiece();
     dialog.scrollTop = 0;
   }
 
+  const pieceSheet = () => ({ original: originalSheet, game: gameSheet, mine: mineSheet })[version](open);
+
   function drawPiece() {
     const p = open;
     const own = Art.sheet(p.name);
-    const mine = mineSheet(p);
-    if (!mine) showMine = false;
-    const sheet = showMine ? mine : originalSheet(p);
+    const mine = mineSheet(p), game = gameSheet(p);
+    if (version === "mine" && !mine) version = "game";
+    if (version === "game" && !game) version = "original";
+    const sheet = pieceSheet();
     const W = sheet.width, H = sheet.height;
 
     byId("p-label").textContent = p.label;
-    byId("p-which").hidden = !mine;
-    byId("p-original").setAttribute("aria-pressed", String(!showMine));
-    byId("p-mine").setAttribute("aria-pressed", String(showMine));
+    byId("p-which").hidden = !mine && !game;
+    byId("p-game").hidden = !game;
+    byId("p-mine").hidden = !mine;
+    for (const v of ["original", "game", "mine"]) byId("p-" + v).setAttribute("aria-pressed", String(version === v));
     byId("p-grid").setAttribute("aria-pressed", String(grid));
-    byId("p-save").textContent = showMine ? "Save my PNG" : "Save PNG";
+    byId("p-save").textContent = version === "mine" ? "Save my PNG" : "Save PNG";
     byId("p-load").textContent = own ? "Load a new version" : "Load my PNG";
     byId("p-remove").hidden = !own || own.from !== "device";
     byId("p-layout").textContent = p.layout;
@@ -286,7 +290,7 @@
     const by = Math.max(1, Math.min(16, Math.floor(room / W), Math.floor(620 / H)));
     const canvas = byId("sheet");
     const ctx = enlarge(canvas, sheet, 0, 0, W, H, by);
-    canvas.setAttribute("aria-label", p.label + (showMine ? ", your version" : ", original"));
+    canvas.setAttribute("aria-label", p.label + { original: ", original", game: ", in the game", mine: ", your version" }[version]);
     byId("p-grid").hidden = by < 4;
     if (grid && by >= 4) {
       const lines = (everyX, everyY, color, thick) => {
@@ -321,7 +325,7 @@
     timer = setInterval(draw, p.rows > 1 ? 160 : 450);
   }
 
-  function wrongSize(p, image, result = "the game keeps the original") {
+  function wrongSize(p, image, result = "the game doesn't use it") {
     const W = p.w * p.cols, H = p.h * p.rows;
     const times = image.width / W;
     const hint = times > 1 && Number.isInteger(times) && image.height === H * times
@@ -348,7 +352,7 @@
     }
     await Art.choose(Art.pack.folder);
     if (open !== p || !mineSheet(p)) return; // closed or removed meanwhile
-    showMine = true;
+    version = "mine";
     drawPiece();
     const ctx = mineSheet(p).getContext("2d");
     const px = ctx.getImageData(0, 0, p.w * p.cols, p.h * p.rows).data;
@@ -358,12 +362,11 @@
     else say("Loaded, but nothing in it is see-through, so it will show as a solid box. Erase the background and load it again.");
   }
 
-  byId("p-original").addEventListener("click", () => { showMine = false; drawPiece(); });
-  byId("p-mine").addEventListener("click", () => { showMine = true; drawPiece(); });
+  for (const v of ["original", "game", "mine"]) byId("p-" + v).addEventListener("click", () => { version = v; drawPiece(); });
   byId("p-grid").addEventListener("click", () => { grid = !grid; drawPiece(); });
   byId("p-save").addEventListener("click", () => {
     const name = open.name + ".png";
-    (showMine ? mineSheet(open) : originalSheet(open)).toBlob((blob) => {
+    pieceSheet().toBlob((blob) => {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = name;
@@ -381,7 +384,7 @@
   byId("p-remove").addEventListener("click", async () => {
     await Art.remove(open.name);
     drawPiece();
-    say(Art.sheet(open.name) ? "Removed from this device. The version in the game's files shows again." : "Removed from this device. The original shows again.", true);
+    say("Removed from this device.", true);
   });
   dialog.addEventListener("close", () => { clearInterval(timer); open = null; });
   window.addEventListener("resize", () => { if (open) drawPiece(); });

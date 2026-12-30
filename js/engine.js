@@ -3465,7 +3465,7 @@
           options.dayTint = dt[(dt.indexOf(options.dayTint || "subtle") + dir + dt.length) % dt.length];
           GameAudio.sfx("blip"); saveOptions();
         } else if (row === 5) {
-          const shows = ["original", ...Art.packs.map((p) => p.folder)];
+          const shows = Art.shows.map(([id]) => id);
           Art.choose(shows[(shows.indexOf(Art.show) + dir + shows.length) % shows.length]);
           GameAudio.sfx("blip");
         } else if (row === 6 && isA) {
@@ -4611,8 +4611,8 @@
     Pixel.drawText(ctx, "OPTION", 14, 7, "#ffe58a", 1, "#1e0e38");
     Pixel.drawText(ctx, "L/R: CHANGE  B: BACK", 174, 7, "#d8c8ff", 1);
 
-    const artChoices = ["ORIGINAL", ...Art.packs.map((p) => p.name)];
-    const artNow = Art.show === "original" ? "ORIGINAL" : Art.pack.name;
+    const artChoices = Art.shows.map(([, name]) => name);
+    const artNow = Art.shows.find(([id]) => id === Art.show)[1];
     const rows = [
       { label: "TEXT SPEED",   choices: ["SLOW", "NORMAL", "FAST"], val: options.textSpeed },
       { label: "BATTLE SCENE", choices: ["ON", "OFF"],              val: options.battleAnim ? "ON" : "OFF" },
@@ -5951,7 +5951,8 @@
 
   refreshSaveMeta();
   GameAudio.playMusic("intro");
-  requestAnimationFrame(loop);
+  // Start once the finished drawings are in, or after 2 seconds on a very slow connection.
+  Promise.race([Art.ready, new Promise((go) => setTimeout(go, 2000))]).finally(() => requestAnimationFrame(loop));
 
   window.__GAME__ = {
     state: game,
