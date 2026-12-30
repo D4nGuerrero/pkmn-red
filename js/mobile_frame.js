@@ -57,7 +57,7 @@ window.MobileFrame = (function() {
   function blockSystemLongPress() {
     const shell = document.getElementById("gb-shell");
     if (shell) shell.addEventListener("contextmenu", (e) => e.preventDefault());
-    document.querySelectorAll("#gb-dpad, [data-gb-code], .gba-shoulder").forEach((el) => {
+    document.querySelectorAll("#gb-dpad, [data-gb-code], .gba-shoulder, #extra-ff").forEach((el) => {
       el.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     });
   }
@@ -159,15 +159,14 @@ window.MobileFrame = (function() {
       const byId = (id) => document.getElementById(id);
       if (byId("qm-save")) byId("qm-save").addEventListener("click", () => {
         vibe(10);
-        if (window.__GAME__ && window.__GAME__.saveGame) {
-          const ok = window.__GAME__.saveGame();
-          setQmToast(ok ? "SAVED TO LOCAL STORAGE!" : "SAVE FAILED");
-        }
+        const game = window.__GAME__;
+        if (!game || !game.canSaveNow()) return setQmToast("SAVE AVAILABLE BETWEEN ENCOUNTERS");
+        setQmToast(game.saveGame() ? "SAVED TO LOCAL STORAGE!" : "SAVE FAILED");
       });
       if (byId("qm-map")) byId("qm-map").addEventListener("click", () => {
         vibe(10);
-        closeQuickMenu();
-        if (window.__GAME__ && window.__GAME__.openTownMap) window.__GAME__.openTownMap();
+        if (window.__GAME__?.openQuickMap()) closeQuickMenu();
+        else setQmToast("MAP AVAILABLE IN THE OVERWORLD");
       });
       if (byId("qm-mute")) byId("qm-mute").addEventListener("click", () => {
         vibe(10);

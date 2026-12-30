@@ -156,21 +156,28 @@
     }
 
     /* Portrait Handheld Dimensions */
+    html.gb-portrait {
+      --gb-portrait-height: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 880px);
+      --gb-portrait-min-height: clamp(430px, calc(100dvh - 120px), 520px);
+      --gb-portrait-offset: min(var(--gb-portrait-top, 0px), max(0px, calc(var(--gb-portrait-height) - var(--gb-portrait-min-height))));
+    }
     html.gb-portrait #gb-shell {
       width: min(100vw, 440px);
-      height: min(100dvh, 880px);
+      /* Keep the same space in the page so shortening the shell moves only its top. */
+      height: calc(var(--gb-portrait-height) - var(--gb-portrait-offset));
+      margin-top: var(--gb-portrait-offset);
       padding: 14px 16px 18px;
       border-radius: 22px 22px 62px 22px;
       justify-content: flex-start;
     }
     @media (max-width: 450px) and (orientation: portrait) {
+      html.gb-portrait { --gb-portrait-height: 100dvh; }
       html.gb-portrait #gb-shell {
         width: 100vw;
-        height: 100dvh;
         border-radius: 0 0 46px 0;
         box-shadow: none;
         border-left: 0; border-right: 0; border-top: 0;
-        padding: max(10px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+        padding: max(10px, calc(env(safe-area-inset-top) - var(--gb-portrait-offset))) 12px max(14px, env(safe-area-inset-bottom));
       }
       /* The shell keeps its own distance from notches and system bars, so the page must not add more */
       html.gb-portrait body { background: #17102e; padding: 0; }
@@ -437,7 +444,7 @@
         inset 0 2px 5px rgba(10, 10, 12, 0.45);
     }
 
-    /* Bottom Row: Angled SELECT / START Pills + Speaker Grille (NO HITS counter) */
+    /* Bottom Row: Angled FF / SELECT / START Pills + Speaker Grille (NO HITS counter) */
     .gb-bottom-row {
       position: relative;
       display: flex;
@@ -448,6 +455,7 @@
       min-height: 68px;
     }
     .gb-meta-pills {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 18px;
@@ -459,6 +467,17 @@
       align-items: center;
       gap: 5px;
       transform: rotate(-22deg);
+    }
+    .gb-ff-wrap[hidden] { display: none; }
+    .gb-ff-wrap:not([hidden]) {
+      position: absolute;
+      right: calc(100% + 18px);
+      bottom: 0;
+    }
+    .gb-ff-wrap .gb-btn-pill[aria-pressed="true"] {
+      transform: translateY(2px);
+      filter: brightness(1.22);
+      box-shadow: 0 0 0 3px var(--ap-well), 0 1px 0 #0f0e13, 0 0 8px rgba(255, 255, 255, 0.22);
     }
     .gb-btn-pill {
       width: 52px;
@@ -755,7 +774,7 @@
         inset 0 2px 5px rgba(65, 68, 101, 0.45);
     }
 
-    /* START over SELECT, near the bottom edge: label in a groove, round button at its end */
+    /* START over SELECT, near the bottom edge: label in a groove, round button at its end. FF sits to the left of SELECT. */
     html.gb-landscape .gb-meta-pills {
       position: absolute;
       left: calc(var(--gl) + var(--gb-side) / 2 - 50px);
@@ -815,6 +834,35 @@
         0 0 0 3px rgba(115, 119, 154, 0.26),
         0 0 10px rgba(255, 255, 255, 0.80),
         inset 0 2px 4px rgba(65, 68, 101, 0.45);
+    }
+    html.gb-landscape .gb-ff-wrap .gb-btn-pill[aria-pressed="true"] {
+      background: radial-gradient(circle at 50% 60%, #dadbe6 0%, #bbbdcf 60%, #9fa1b8 100%);
+      box-shadow:
+        0 0 0 3px rgba(115, 119, 154, 0.26),
+        0 0 10px rgba(255, 255, 255, 0.80),
+        inset 0 2px 4px rgba(65, 68, 101, 0.45);
+    }
+    html.gb-landscape .gb-ff-wrap:not([hidden]) {
+      position: absolute;
+      right: calc(100% + 8px);
+      width: 24px;
+      justify-content: center;
+    }
+    html.gb-landscape .gb-ff-wrap .gb-pill-label {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 1px);
+      width: auto;
+      height: auto;
+      padding: 0;
+      transform: translateX(-50%);
+      background: none;
+      box-shadow: none;
+      font-size: 8px;
+      letter-spacing: 0.08em;
+    }
+    html.gb-landscape .gb-ff-wrap .gb-btn-pill::after {
+      inset: -10px;
     }
 
     html.gb-landscape .gb-speaker {
@@ -889,6 +937,117 @@
       grid-template-columns: 1fr 1fr;
     }
     html.gb-landscape #gb-qm-status { grid-column: 1 / -1; }
+
+    .nontendo-logo { cursor: pointer; }
+    html.gb-landscape .nontendo-logo { position: relative; }
+    html.gb-landscape .nontendo-logo::after { content: ""; position: absolute; inset: -3px -12px; }
+
+    html.couch-view body {
+      background: linear-gradient(rgba(21, 12, 24, 0.2), rgba(21, 12, 24, 0.3)),
+        #40312e url("assets/couch-view.webp") center / cover no-repeat;
+    }
+    html.couch-view #hud-bar { color: #fff; text-shadow: 0 1px 4px #171020; }
+    #gb-extra-controls {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      flex: none;
+      margin-top: 5px;
+    }
+    html.gb-landscape #gb-extra-controls {
+      position: absolute;
+      right: calc(var(--gr) + 3px);
+      bottom: calc(var(--gbm) + 8px);
+      width: calc(var(--gb-side) - 6px);
+      gap: 3px;
+    }
+    html.gb-landscape #gb-extra-controls:not([hidden]) ~ #gb-controls .gb-speaker { display: none; }
+    #gb-extra-controls[hidden] { display: none; }
+    @media (max-height: 620px) {
+      html.gb-portrait #stage { padding: 6px 8px; }
+      html.gb-portrait .gb-bezel-top, html.gb-portrait .gb-bezel-brand { margin-block: 3px; }
+      html.gb-portrait .nontendo-logo { height: 24px; margin-top: 5px; }
+      html.gb-portrait #gb-controls { gap: 4px; padding: 6px 4px 2px; }
+      html.gb-portrait #gb-dpad { width: 102px; height: 102px; }
+      html.gb-portrait .gb-ab-cluster { width: 138px; height: 84px; padding-inline: 10px; }
+      html.gb-portrait .gb-btn-ab { width: 45px; height: 45px; }
+      html.gb-portrait .gb-bottom-row { min-height: 52px; }
+      html.gb-portrait .gb-meta-pills { margin-bottom: 5px; }
+    }
+    #gb-extra-controls button, #extra-ff-desktop, #nontendo-menu button, #nontendo-menu select, #nontendo-menu input[type="number"] {
+      border-radius: 8px;
+      border: 1px solid #8b78b5;
+      background: #2b2149;
+      color: #faf4ff;
+      font: inherit;
+    }
+    #gb-extra-controls button, #extra-ff-desktop {
+      min-width: 42px;
+      min-height: 34px;
+      padding: 0 5px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    #extra-ff-desktop[aria-pressed="true"] { background: #f5df9d; color: #291b46; border-color: #fff0c3; }
+    html.gb-active #extra-ff-desktop, #extra-ff-desktop[hidden] { display: none; }
+    #extra-status:not(:empty) {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 162px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: #201632;
+      color: #faf4ff;
+      text-align: center;
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    html:has(#nontendo-menu[open]), html:has(#nontendo-menu[open]) body { touch-action: pan-y; }
+    #nontendo-menu {
+      inset: 0;
+      margin: auto;
+      width: min(420px, calc(100vw - 28px));
+      max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      padding: 18px;
+      border: 1px solid #ab96d1;
+      border-radius: 16px;
+      background: linear-gradient(150deg, #493467, #271d40 68%);
+      color: #fbf6ff;
+      box-shadow: 0 18px 48px #100a20b3;
+      overflow: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      font-size: 13px;
+      color-scheme: dark;
+    }
+    #nontendo-menu::backdrop { background: #100a20bb; }
+    #nontendo-menu header, .nt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    #nontendo-menu h2 { font-size: 19px; }
+    #nontendo-menu fieldset { border: 0; min-width: 0; margin-top: 14px; }
+    #nontendo-menu legend { width: 100%; padding: 0 0 5px; border-bottom: 1px solid #9b80be75; color: #e4d0ff; font-weight: bold; }
+    .nt-row { min-height: 34px; margin-top: 5px; }
+    .nt-checks, .nt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+    .nt-checks label, .nt-row label:has(input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+    #nontendo-menu input[type="checkbox"] { width: 17px; height: 17px; accent-color: #d8baff; }
+    .nt-range { display: flex; align-items: center; gap: 8px; }
+    #nt-top-offset { width: min(29vw, 138px); accent-color: #d8baff; }
+    #nt-top-offset-value { min-width: 6ch; text-align: right; }
+    #nontendo-menu button, #nontendo-menu select, #nontendo-menu input[type="number"] { min-height: 34px; padding: 4px 8px; }
+    #nontendo-menu button { cursor: pointer; }
+    #nontendo-menu button:hover, #gb-extra-controls button:hover, #extra-ff-desktop:hover { border-color: #ebd5ff; }
+    #nontendo-menu input[type="number"] { width: 76px; user-select: text; -webkit-user-select: text; }
+    #nontendo-menu input:disabled { opacity: 0.55; }
+    .nt-actions { margin-top: 8px; }
+    .nt-hint, #nt-status, #nt-import-note { font-size: 12px; line-height: 1.45; }
+    .nt-hint { margin-top: 7px; color: #ded2ee; }
+    #nt-status:not(:empty), #nt-import-note { margin-top: 10px; color: #ffe7a8; }
+    #nt-import-confirm { margin-top: 9px; }
   </style>
 </head>
 <body>
@@ -1077,7 +1236,14 @@
           </div>
         </div>
       </div>
-      <div class="nontendo-logo" aria-hidden="true"><span>Nontendo</span></div>
+      <button class="nontendo-logo" type="button" aria-haspopup="dialog" aria-controls="nontendo-menu" aria-keyshortcuts="Shift+F2"><span>Nontendo</span></button>
+    </div>
+
+    <div id="gb-extra-controls" role="group" aria-label="Extra game controls" hidden>
+      <button id="extra-ff-desktop" type="button" aria-label="Fast-forward" aria-pressed="false" hidden>2×</button>
+      <button id="extra-save" type="button" aria-label="Quick save" hidden>Save</button>
+      <button id="extra-map" type="button" aria-label="Town Map" hidden>Map</button>
+      <span id="extra-status" role="status"></span>
     </div>
 
     <div id="gb-controls">
@@ -1161,11 +1327,15 @@
 
       <div class="gb-bottom-row">
         <div class="gb-meta-pills">
-          <div class="gb-pill-wrap">
+          <div class="gb-pill-wrap gb-ff-wrap" hidden>
+            <button id="extra-ff" type="button" class="gb-btn-pill" aria-label="Fast-forward" aria-pressed="false"></button>
+            <span class="gb-pill-label">FF</span>
+          </div>
+          <div class="gb-pill-wrap gb-select-wrap">
             <button type="button" class="gb-btn-pill" data-gb-code="ShiftLeft" aria-label="SELECT"></button>
             <span class="gb-pill-label">SELECT</span>
           </div>
-          <div class="gb-pill-wrap">
+          <div class="gb-pill-wrap gb-start-wrap">
             <button type="button" class="gb-btn-pill" data-gb-code="Enter" aria-label="START"></button>
             <span class="gb-pill-label">START</span>
           </div>
@@ -1193,6 +1363,60 @@
       <button id="qm-close" type="button">CLOSE</button>
     </div>
   </div>
+
+  <dialog id="nontendo-menu" aria-labelledby="nt-title">
+    <header>
+      <h2 id="nt-title">Nontendo</h2>
+      <form method="dialog"><button type="submit" autofocus>Close</button></form>
+    </header>
+    <fieldset>
+      <legend>On-screen buttons</legend>
+      <div class="nt-checks">
+        <label><input id="nt-show-ff" type="checkbox" /> Fast-forward</label>
+        <label><input id="nt-show-save" type="checkbox" /> Quick save</label>
+        <label><input id="nt-show-map" type="checkbox" /> Town Map</label>
+      </div>
+      <label class="nt-row" for="nt-speed">Fast-forward speed
+        <select id="nt-speed">
+          <option value="2">2×</option><option value="3">3×</option><option value="4">4×</option>
+          <option value="6">6×</option><option value="8">8×</option>
+        </select>
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>Save data</legend>
+      <div class="nt-row">
+        <label><input id="nt-auto-save" type="checkbox" /> Auto-save</label>
+        <label>Every <input id="nt-minutes" aria-label="Auto-save interval in minutes" type="number" min="0.1" max="1440" step="any" inputmode="decimal" required /> min</label>
+      </div>
+      <div class="nt-actions">
+        <button id="nt-save" type="button">Save now</button>
+        <button id="nt-export" type="button">Export save</button>
+        <button id="nt-import" type="button">Import save</button>
+      </div>
+      <p class="nt-hint">Export downloads your last saved progress.</p>
+      <input id="nt-file" type="file" accept=".json,application/json" hidden />
+      <div id="nt-import-confirm" hidden>
+        <p id="nt-import-note">Import replaces the local save and restarts the game. Choose Continue to play the imported save.</p>
+        <div class="nt-actions">
+          <button id="nt-replace" type="button" aria-describedby="nt-import-note">Replace save</button>
+          <button id="nt-cancel-import" type="button">Cancel import</button>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Display</legend>
+      <div class="nt-row"><label><input id="nt-couch" type="checkbox" /> Couch background</label></div>
+      <div class="nt-row">
+        <label for="nt-top-offset">Lower portrait top</label>
+        <div class="nt-range">
+          <input id="nt-top-offset" type="range" min="0" max="280" value="0" />
+          <output id="nt-top-offset-value" for="nt-top-offset">0 px</output>
+        </div>
+      </div>
+    </fieldset>
+    <p id="nt-status" role="status"></p>
+  </dialog>
 
   <div id="hud-bar">
     <span><kbd>Arrows</kbd>/<kbd>WASD</kbd> Move</span>
@@ -1275,5 +1499,6 @@
   <script src="js/battle.js"></script>
   <script src="js/mobile_frame.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/nontendo.js"></script>
 </body>
 </html>

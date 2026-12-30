@@ -23,7 +23,7 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-// The page itself says which files it needs, so a new script is picked up without a list here.
+// Pick up the page's scripts and links, plus the optional wallpaper referenced by CSS.
 async function saveEverything() {
   const page = await fetch(HOME, { cache: "no-cache" });
   if (!page.ok) throw new Error("page " + page.status);
@@ -31,6 +31,7 @@ async function saveEverything() {
   const files = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"#]+)"/g)]
     .map((m) => new URL(m[1], HOME).href)
     .filter((url) => url.startsWith(HOME));
+  files.push(new URL("assets/couch-view.webp", HOME).href);
   const cache = await caches.open(CACHE);
   await Promise.all([...new Set(files)].map(async (url) => {
     const res = await fetch(url, { cache: "no-cache" });

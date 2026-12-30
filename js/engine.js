@@ -2,6 +2,7 @@
 (function() {
   const SAVE_KEY = "pokemon_red_pixel_remake_v1";
   const canvas = document.getElementById("game");
+  const secretMenu = document.getElementById("nontendo-menu");
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
@@ -12,7 +13,15 @@
     battleAnim: true,    // true = ON, false = OFF
     muted: false,        // false = ON, true = MUTE
     frameMode: "auto",   // auto | on | off
-    dayTint: "subtle"    // off | subtle | full
+    dayTint: "subtle",   // off | subtle | full
+    showFastForward: false,
+    showQuickSave: false,
+    showTownMap: false,
+    fastForwardSpeed: 2,
+    autoSaveEnabled: true,
+    autoSaveMinutes: 5,
+    portraitTopOffset: null,
+    couchView: false
   };
   try {
     const savedOpt = JSON.parse(localStorage.getItem(OPT_KEY) || "null");
@@ -22,6 +31,19 @@
       if (typeof savedOpt.muted === "boolean") options.muted = savedOpt.muted;
       if (["auto","on","off"].includes(savedOpt.frameMode)) options.frameMode = savedOpt.frameMode;
       if (["off","subtle","full"].includes(savedOpt.dayTint)) options.dayTint = savedOpt.dayTint;
+      for (const key of ["showFastForward", "showQuickSave", "showTownMap", "autoSaveEnabled", "couchView"]) {
+        if (typeof savedOpt[key] === "boolean") options[key] = savedOpt[key];
+      }
+      if ([2, 3, 4, 6, 8].includes(savedOpt.fastForwardSpeed)) options.fastForwardSpeed = savedOpt.fastForwardSpeed;
+      if (Number.isFinite(savedOpt.autoSaveMinutes) && savedOpt.autoSaveMinutes >= 0.1 && savedOpt.autoSaveMinutes <= 1440) {
+        options.autoSaveMinutes = savedOpt.autoSaveMinutes;
+      }
+      if (Number.isInteger(savedOpt.portraitTopOffset) && savedOpt.portraitTopOffset >= 0 && savedOpt.portraitTopOffset <= 280) {
+        options.portraitTopOffset = savedOpt.portraitTopOffset;
+      } else if ([600, 680, 760].includes(savedOpt.portraitHeightLimit)) {
+        const portraitHeight = Math.min(880, Math.max(window.innerHeight, window.innerWidth));
+        options.portraitTopOffset = Math.max(0, portraitHeight - savedOpt.portraitHeightLimit);
+      }
     }
   } catch (_) {}
   window.GameOptions = options;
@@ -33,32 +55,40 @@
   // ---- SCALING (integer on desktop, crisp bezel-fit inside Atomic Purple frame) ----
   let forcedScale = 0; // 0 = auto
   const MIN_SIDE = 134; // landscape: narrowest side that still holds full-size controls
+  function cssPixels(el, ...props) {
+    const css = getComputedStyle(el);
+    return props.reduce((sum, prop) => sum + (parseFloat(css[prop]) || 0), 0);
+  }
+
   function updateCanvasScale() {
     const inGb = document.documentElement.classList.contains("gb-active");
+    const extras = document.getElementById("gb-extra-controls");
+    const extraHeight = extras.hidden ? 0 : extras.offsetHeight + cssPixels(extras, "marginTop", "marginBottom");
     if (inGb) {
       const land = document.documentElement.classList.contains("gb-landscape");
+      const shell = document.getElementById("gb-shell");
+      const stage = document.getElementById("stage");
+      const logo = document.querySelector(".nontendo-logo");
+      const roomW = shell.clientWidth - cssPixels(shell, "paddingLeft", "paddingRight");
+      const roomH = shell.clientHeight - cssPixels(shell, "paddingTop", "paddingBottom");
+      const stageW = cssPixels(stage, "paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth");
+      const stageH = cssPixels(stage, "paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth");
+      const logoHeight = logo.offsetHeight + cssPixels(logo, "marginTop", "marginBottom");
       let availW, availH;
       if (land) {
         // Fill the height. Margins, notches and the badge strip all come from the CSS.
-        const shell = document.getElementById("gb-shell");
-        const stage = document.getElementById("stage");
-        const logo = document.querySelector(".nontendo-logo");
-        const px = (el, ...props) => {
-          const cs = getComputedStyle(el);
-          return props.reduce((sum, p) => sum + (parseFloat(cs[p]) || 0), 0);
-        };
-        const lip = px(stage, "paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth");
-        const roomW = shell.clientWidth - px(shell, "paddingLeft", "paddingRight") - lip;
-        const roomH = shell.clientHeight - px(shell, "paddingTop", "paddingBottom") - lip
-          - px(logo, "height", "marginTop", "marginBottom");
-        availW = Math.max(200, roomW - 2 * MIN_SIDE);
-        availH = Math.max(120, roomH);
+        availW = Math.max(200, roomW - stageW - 2 * MIN_SIDE);
+        availH = Math.max(120, roomH - stageH - logoHeight);
         const screenW = Math.floor(320 * Math.min(availW / 320, availH / 240));
-        document.documentElement.style.setProperty("--gb-side", (roomW - screenW) / 2 + "px");
+        document.documentElement.style.setProperty("--gb-side", (roomW - stageW - screenW) / 2 + "px");
       } else {
-        const shellW = Math.min(window.innerWidth, 440);
-        availW = Math.max(240, shellW - 56);
-        availH = Math.max(170, Math.floor(window.innerHeight * 0.40));
+        const bezel = [...stage.querySelectorAll(".gb-bezel-top, .gb-bezel-brand")]
+          .reduce((sum, el) => sum + el.offsetHeight + cssPixels(el, "marginTop", "marginBottom"), 0);
+        const deck = document.getElementById("gb-controls");
+        const deckHeight = cssPixels(deck, "paddingTop", "paddingBottom", "rowGap")
+          + deck.querySelector(".gb-main-row").offsetHeight + deck.querySelector(".gb-bottom-row").offsetHeight;
+        availW = roomW - stageW;
+        availH = Math.max(1, Math.min(shell.clientHeight * 0.40, roomH - stageH - bezel - logoHeight - deckHeight - extraHeight));
       }
       const ratio = Math.min(availW / 320, availH / 240);
       canvas.style.width = Math.floor(320 * ratio) + "px";
@@ -66,7 +96,7 @@
       return;
     }
     const maxW = window.innerWidth - 48;
-    const maxH = window.innerHeight - 88;
+    const maxH = window.innerHeight - 88 - extraHeight;
     const autoS = Math.max(1, Math.min(Math.floor(maxW / 320), Math.floor(maxH / 240)));
     const s = forcedScale > 0 ? forcedScale : autoS;
     canvas.style.width = (320 * s) + "px";
@@ -75,6 +105,7 @@
     if (btn) btn.textContent = forcedScale > 0 ? ("Scale: " + s + "x") : ("Scale: Auto (" + s + "x)");
   }
   window.addEventListener("resize", updateCanvasScale);
+  if (window.ResizeObserver) new ResizeObserver(updateCanvasScale).observe(document.getElementById("gb-shell"));
   updateCanvasScale();
 
   const btnMute = document.getElementById("btn-mute");
@@ -191,7 +222,6 @@
     return String(str).replace(/\{PLAYER\}/g, game.playerName).replace(/\{RIVAL\}/g, game.rivalName);
   }
 
-  function checkSaveExists() {
   function refreshSaveMeta() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -211,9 +241,25 @@
       }
     } catch (_) { game.hasSave = false; game.saveMeta = null; }
   }
-  refreshSaveMeta();
+
+  let autoSaveElapsed = 0;
+  let nextAutoSaveAttempt = 0;
+  function resetAutoSaveClock() {
+    autoSaveElapsed = 0;
+    nextAutoSaveAttempt = 0;
   }
-  checkSaveExists();
+
+  const saveModes = new Set(["overworld", "menu", "shop", "pc", "town_map"]);
+  function canSaveNow() {
+    return saveModes.has(game.mode) && !game.moving && !game.spinning && !game.flyAnim &&
+      !game.fade && !game.shutter && !game.curDialog && !game.choice && !game.anneDepartureDelay;
+  }
+
+  function openQuickMap() {
+    if (game.mode !== "overworld" || !canSaveNow()) return false;
+    openTownMap();
+    return true;
+  }
 
   function saveGame() {
     try {
@@ -234,8 +280,54 @@
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
       game.hasSave = true;
+      resetAutoSaveClock();
       return true;
     } catch { return false; }
+  }
+
+  function saveCheckpoint() {
+    if (options.autoSaveEnabled) saveGame();
+  }
+
+  function getSaveFile() {
+    try { return localStorage.getItem(SAVE_KEY); } catch { return null; }
+  }
+
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function validSavedPokemon(mon) {
+    return isRecord(mon) && typeof mon.id === "string" && Object.hasOwn(GameData.SPECIES, mon.id) &&
+      [mon.hp, mon.maxHp, mon.atk, mon.def, mon.spd, mon.spc, mon.level, mon.exp].every(Number.isFinite) &&
+      isRecord(mon.ivs) && [mon.ivs.hp, mon.ivs.atk, mon.ivs.def, mon.ivs.spd, mon.ivs.spc].every(Number.isFinite) &&
+      Array.isArray(mon.moves) && mon.moves.every(mv => isRecord(mv) && typeof mv.id === "string" && Object.hasOwn(GameData.MOVES, mv.id) &&
+        Number.isFinite(mv.pp) && Number.isFinite(mv.maxPp));
+  }
+
+  function parseSaveFile(raw) {
+    let data;
+    try { data = JSON.parse(raw); } catch { return null; }
+    if (!isRecord(data) || typeof data.playerName !== "string" || typeof data.mapId !== "string" ||
+        !Number.isInteger(data.px) || !Number.isInteger(data.py) || !Array.isArray(data.party) ||
+        data.party.length > 6 || !data.party.every(validSavedPokemon) || !isRecord(data.flags)) return null;
+    if (!Object.hasOwn(GameMaps.MAPS, data.mapId) && !["route_2_south", "route_2_north"].includes(data.mapId)) return null;
+    if ((data.rivalName != null && typeof data.rivalName !== "string") ||
+        (data.money != null && !Number.isFinite(data.money)) || (data.playTime != null && !Number.isFinite(data.playTime)) ||
+        (data.pDir != null && !["up", "down", "left", "right"].includes(data.pDir)) ||
+        (data.badges != null && (!Array.isArray(data.badges) || !data.badges.every(badge => typeof badge === "string"))) ||
+        (data.pcBox != null && (!Array.isArray(data.pcBox) || !data.pcBox.every(validSavedPokemon)))) return null;
+    if (![data.bag, data.dexSeen, data.dexCaught, data.flags.trainersDefeated, data.flags.itemsTaken,
+      data.flags.itemsPicked, data.flags.visitedMaps].every(value => value == null || isRecord(value))) return null;
+    if (data.bag && !Object.values(data.bag).every(qty => Number.isInteger(qty) && qty >= 0)) return null;
+    return data;
+  }
+
+  function replaceSaveFile(raw) {
+    if (!parseSaveFile(raw)) return false;
+    try { localStorage.setItem(SAVE_KEY, raw); } catch { return false; }
+    window.location.reload();
+    return true;
   }
 
   function loadGame() {
@@ -253,7 +345,7 @@
         bag: d.bag || {},
         dexSeen: d.dexSeen || {},
         dexCaught: d.dexCaught || {},
-        flags: Object.assign({ trainersDefeated: {}, itemsPicked: {} }, d.flags || {}),
+        flags: { ...d.flags, trainersDefeated: d.flags?.trainersDefeated || {}, itemsTaken: d.flags?.itemsTaken || d.flags?.itemsPicked || {} },
         mapId: d.mapId || "pallet_town",
         px: d.px ?? 5, py: d.py ?? 6, pDir: d.pDir || "down",
         playTime: d.playTime || 0
@@ -269,6 +361,7 @@
       }
       enterMap(game.mapId, game.px, game.py, game.pDir, false);
       game.mode = "overworld";
+      resetAutoSaveClock();
       return true;
     } catch { return false; }
   }
@@ -284,6 +377,8 @@
     game.dexSeen = {};
     game.dexCaught = {};
     game.flags = { trainersDefeated: {}, itemsTaken: {} };
+    game.playTime = 0;
+    resetAutoSaveClock();
     game.mode = "intro";
     game.introStep = 0;
     game.introChoiceIdx = 0;
@@ -427,13 +522,10 @@
     GameAudio.sfx("fly");
     game.flags.surfing = false;
     game.flags.ridingBike = false;
-    game.flyAnim = { t: 0, dur: 0.72, target: node };
     game.mode = "overworld";
     const safeX = Math.min(targetMap.grid[0].length - 2, Math.max(1, node.fx));
     const safeY = Math.min(targetMap.grid.length - 2, Math.max(1, node.fy));
-    setTimeout(() => {
-      transitionToMap(node.id, safeX, safeY, "down");
-    }, 340);
+    game.flyAnim = { t: 0, dur: 0.72, mapId: node.id, x: safeX, y: safeY };
   }
 
   function enterMap(mapId, x, y, dir, showBanner = true) {
@@ -454,7 +546,7 @@
     if (mapId === "vermilion_gym" && !game.flags.vermilionLocksOpen) initVermilionPuzzle();
     if (prevMap === "vermilion_dock" && mapId === "vermilion_city" && game.flags.gotCut && !game.flags.ssAnneDeparted) {
       game.flags.ssAnneDeparted = true;
-      setTimeout(() => openDialog(["WHOOOOSH! The S.S. ANNE blew its horn and set sail for distant seas!"]), 350);
+      game.anneDepartureDelay = 0.35;
     }
     game.px = x; game.py = y;
     game.moveFromX = x; game.moveFromY = y;
@@ -618,7 +710,7 @@
             openDialog([
               "{RIVAL}: I heard there was a CUT master on board. But, he was just a seasick, old man!",
               "But, CUT itself is really useful! You should go see him! Smell ya!"
-            ], () => saveGame());
+            ], saveCheckpoint);
           }
         }
       });
@@ -644,7 +736,7 @@
         afterBattle: (won) => {
           if (won) {
             game.flags.towerRivalDone = true;
-            openDialog(["{RIVAL}: How's your POKéDEX coming, pal? I just caught a CUBONE! Well, I better get rolling. Smell ya later!"], () => saveGame());
+            openDialog(["{RIVAL}: How's your POKéDEX coming, pal? I just caught a CUBONE! Well, I better get rolling. Smell ya later!"], saveCheckpoint);
           }
         }
       });
@@ -694,7 +786,7 @@
         openDialog([
           "GUARD: Oh, that's " + GameData.ITEMS[dId].name + "! Can I have it? ...Gulp, gulp!",
           "Ah! That hit the spot! You can go on through to SAFFRON CITY! I'll share this with the other guards!"
-        ], () => saveGame());
+        ], saveCheckpoint);
         return true;
       }
     }
@@ -997,7 +1089,7 @@
                   "ROCKET: OK! I'll return the TM I stole!",
                   "{PLAYER} recovered TM28 (DIG)!",
                   "ROCKET: I better get moving! Bye!"
-                ], () => saveGame());
+                ], saveCheckpoint);
               }
             }
           });
@@ -1016,7 +1108,7 @@
             "Oh, that's... A BIKE VOUCHER! OK! Here you go!",
             "{PLAYER} exchanged the BIKE VOUCHER for a BICYCLE!",
             "Press B or Shift outdoors (or use BICYCLE in ITEM) to zoom around Kanto!"
-          ], () => saveGame());
+          ], saveCheckpoint);
         } else {
           openDialog([
             "Hi! Welcome to our BIKE SHOP. Have we got just the BIKE for you!",
@@ -1045,7 +1137,7 @@
                   "...Oops! Look at the time! I kept you too long! Thanks for hearing me out! I want you to have this!",
                   "{PLAYER} received a BIKE VOUCHER!",
                   "Exchange that for a BICYCLE at CERULEAN CITY's BIKE SHOP!"
-                ], () => saveGame());
+                ], saveCheckpoint);
               }
             };
           });
@@ -1090,7 +1182,7 @@
             "CAPTAIN: Whew! Thank you! I feel much better! You want to see my CUT technique?",
             "I know! You can have this! Teach it to your POKéMON and you can see it CUT anytime!",
             "{PLAYER} received HM01 (CUT)!"
-          ], () => saveGame());
+          ], saveCheckpoint);
         }
         break;
 
@@ -1222,7 +1314,7 @@
             "Hi! Remember me? I'm PROF. OAK's AIDE!",
             "Great! You have caught " + caughtCount + " kinds of POKéMON! Here is your reward!",
             "{PLAYER} received HM05 (FLASH)!"
-          ], () => saveGame());
+          ], saveCheckpoint);
         } else {
           openDialog(["I'm PROF. OAK's AIDE! If you catch 10 kinds of POKéMON (you have " + caughtCount + "), I'll give you HM05 FLASH!"]);
         }
@@ -1394,7 +1486,7 @@
                   "But, TEAM ROCKET will never fall!",
                   "{PLAYER}! Never forget that all POKéMON exist for TEAM ROCKET!",
                   "I must go, but I shall return!"
-                ], () => saveGame());
+                ], saveCheckpoint);
               }
             }
           });
@@ -1418,7 +1510,7 @@
             "PRESIDENT: You can't buy that anywhere!",
             "It's our secret prototype MASTER BALL!",
             "It will catch any POKéMON without fail!"
-          ], () => saveGame());
+          ], saveCheckpoint);
         } else {
           openDialog(["PRESIDENT: You can't buy that anywhere! It's our secret prototype MASTER BALL!"]);
         }
@@ -1476,7 +1568,7 @@
                   "You earned the MARSHBADGE!",
                   "{PLAYER} received the MARSHBADGE!",
                   "{PLAYER} received TM46!"
-                ], () => { saveGame(); game.mode = "victory"; });
+                ], () => { saveCheckpoint(); game.mode = "victory"; });
               }
             }
           });
@@ -1491,7 +1583,7 @@
           startBattleWithShutter({
             kind: "wild", biome: "cave",
             enemyParty: [GameData.createPokemon("moltres", 50)],
-            afterBattle: () => { game.flags.moltresGone = true; saveGame(); }
+            afterBattle: () => { game.flags.moltresGone = true; saveCheckpoint(); }
           });
         });
         break;
@@ -1501,7 +1593,7 @@
           startBattleWithShutter({
             kind: "wild", biome: "cave",
             enemyParty: [GameData.createPokemon("zapdos", 50)],
-            afterBattle: () => { game.flags.zapdosGone = true; saveGame(); }
+            afterBattle: () => { game.flags.zapdosGone = true; saveCheckpoint(); }
           });
         });
         break;
@@ -1511,7 +1603,7 @@
           startBattleWithShutter({
             kind: "wild", biome: "cave",
             enemyParty: [GameData.createPokemon("mewtwo", 70)],
-            afterBattle: () => { game.flags.mewtwoGone = true; saveGame(); }
+            afterBattle: () => { game.flags.mewtwoGone = true; saveCheckpoint(); }
           });
         });
         break;
@@ -1691,10 +1783,10 @@
         openDialog(["OAK: Er-hem! Congratulations {PLAYER}!","This floor is the POKéMON HALL OF FAME!","POKéMON LEAGUE champions are honored for their exploits here!","Their POKéMON are also recorded in the HALL OF FAME!","{PLAYER}! You have endeavored hard to become the new LEAGUE champion!","Congratulations, {PLAYER}, you and your POKéMON are HALL OF FAMERs!"], () => {
           game.flags.champion = true;
           game.flags.hallOfFame = game.party.map(m => ({ id: m.id, name: m.name, level: m.level }));
-          saveGame();
+          saveCheckpoint();
           GameAudio.sfx("badge");
           game.creditsScroll = 0;
-          game.flags.hofClears = (game.flags.hofClears || 0) + 1; saveGame(); game.mode = "hall_of_fame";
+          game.flags.hofClears = (game.flags.hofClears || 0) + 1; saveCheckpoint(); game.mode = "hall_of_fame";
         });
         break;
 
@@ -1703,7 +1795,7 @@
           startBattleWithShutter({
             kind: "wild", biome: "cave",
             enemyParty: [GameData.createPokemon("articuno", 50)],
-            afterBattle: () => { game.flags.articunoGone = true; saveGame(); }
+            afterBattle: () => { game.flags.articunoGone = true; saveCheckpoint(); }
           });
         });
         break;
@@ -1826,7 +1918,7 @@
                   ...(["I have burnt out! You have earned the VOLCANOBADGE!"]),
                   "{PLAYER} received the VOLCANOBADGE!",
                   "{PLAYER} received TM38 FIRE BLAST!"
-                ], () => { saveGame(); game.mode = "victory"; });
+                ], () => { saveCheckpoint(); game.mode = "victory"; });
               }
             });
           });
@@ -1858,7 +1950,7 @@
                   "{PLAYER} received the EARTHBADGE!",
                   "{PLAYER} received TM27 FISSURE!",
                   "You now have all 8 KANTO BADGEs! Head west from VIRIDIAN CITY to ROUTE 22 and the POKéMON LEAGUE!"
-                ], () => { saveGame(); game.mode = "victory"; });
+                ], () => { saveCheckpoint(); game.mode = "victory"; });
               }
             });
           });
@@ -1953,7 +2045,7 @@
               if (won) {
                 game.badges.push("SOUL");
                 GameAudio.sfx("badge");
-                openDialog(["Humph! You have proven your worth!","Here! Take the SOULBADGE!","{PLAYER} received the SOULBADGE!","Now that you have the SOULBADGE, the DEFENSE of your POKéMON increases!","It also lets you SURF outside of battle!","Ah! Take this too!"], () => { saveGame(); game.mode = "victory"; });
+                openDialog(["Humph! You have proven your worth!","Here! Take the SOULBADGE!","{PLAYER} received the SOULBADGE!","Now that you have the SOULBADGE, the DEFENSE of your POKéMON increases!","It also lets you SURF outside of battle!","Ah! Take this too!"], () => { saveCheckpoint(); game.mode = "victory"; });
               }
             }
           });
@@ -2000,7 +2092,7 @@
               afterBattle: (won) => {
                 if (won) {
                   game.flags.towerGhostCleared = true;
-                  openDialog(["The spirit departed to the afterlife... The stairs to 7F are clear!"], () => saveGame());
+                  openDialog(["The spirit departed to the afterlife... The stairs to 7F are clear!"], saveCheckpoint);
                 }
               }
             });
@@ -2027,7 +2119,7 @@
           openDialog([
             "MR. FUJI: {PLAYER}, your POKéDEX quest may fail without love for your POKéMON. I think this may help your quest.",
             "{PLAYER} received a POKé FLUTE!"
-          ], () => saveGame());
+          ], saveCheckpoint);
         }
         break;
 
@@ -2050,7 +2142,7 @@
           openDialog([
             "Go ahead! Laugh! I'm flat out busted! No more slots for me! Here! I won't be needing this anymore!",
             "{PLAYER} received a COIN CASE (with 50 starter COINS)!"
-          ], () => saveGame());
+          ], saveCheckpoint);
         }
         break;
 
@@ -2105,7 +2197,7 @@
                   game.flags.gotLiftKey = true;
                   game.addItem("liftkey", 1);
                   GameAudio.sfx("badge");
-                  openDialog(["{PLAYER} picked up the LIFT KEY! Now you can use the ELEVATOR!"], () => saveGame());
+                  openDialog(["{PLAYER} picked up the LIFT KEY! Now you can use the ELEVATOR!"], saveCheckpoint);
                 }
               }
             });
@@ -2137,7 +2229,7 @@
                   "I shall step aside this time! I hope we meet again...",
                   "GIOVANNI vanished — and dropped the SILPH SCOPE!",
                   "{PLAYER} obtained the SILPH SCOPE!"
-                ], () => saveGame());
+                ], saveCheckpoint);
               }
             }
           });
@@ -2170,7 +2262,7 @@
                     "{PLAYER} received the RAINBOWBADGE!",
                     "The RAINBOWBADGE will make POKéMON up to L50 obey. Please also take this with you!",
                     "{PLAYER} received TM21 (MEGA DRAIN)!"
-                  ], () => { saveGame(); game.mode = "victory"; });
+                  ], () => { saveCheckpoint(); game.mode = "victory"; });
                 }
               }
             });
@@ -2204,7 +2296,7 @@
                     "{PLAYER} received the THUNDERBADGE!",
                     "The THUNDERBADGE cranks up your POKéMON's SPEED! And take this TM24 — it contains THUNDERBOLT!",
                     "{PLAYER} received TM24 (THUNDERBOLT)!"
-                  ], () => { saveGame(); game.mode = "victory"; });
+                  ], () => { saveCheckpoint(); game.mode = "victory"; });
                 }
               }
             });
@@ -2234,7 +2326,7 @@
                     "{PLAYER} received the CASCADEBADGE!",
                     "The CASCADEBADGE makes all POKéMON up to L30 obey! You can also have my favorite TM!",
                     "{PLAYER} received TM11 (BUBBLEBEAM)!"
-                  ], () => { saveGame(); game.mode = "victory"; });
+                  ], () => { saveCheckpoint(); game.mode = "victory"; });
                 }
               }
             });
@@ -2279,7 +2371,7 @@
             "I've got to thank you... Oh here, maybe this'll do.",
             "{PLAYER} received an S.S. TICKET!",
             "That cruise ship, S.S.ANNE, is in VERMILION CITY. Why don't you go instead of me?"
-          ], () => saveGame());
+          ], saveCheckpoint);
         } else {
           game.flags.billAsked = true;
           openDialog([
@@ -2336,7 +2428,7 @@
                     "That's an official POKéMON LEAGUE BADGE! Its bearer's POKéMON become more powerful!",
                     "Wait! Take this with you! {PLAYER} received TM34 (BIDE)!"
                   ], () => {
-                    saveGame();
+                    saveCheckpoint();
                     game.mode = "victory";
                   });
                 }
@@ -3208,6 +3300,9 @@
   // ---- INPUT HANDLING (Keyboard + Gamepad) ----
   const held = {};
   window.addEventListener("keydown", (e) => {
+    if (secretMenu.open) return;
+    if ((e.code === "Enter" || e.code === "Space") && e.target instanceof Element &&
+        e.target.closest(".nontendo-logo, #gb-extra-controls, #extra-ff, #extra-ff-desktop")) return;
     GameAudio.unlock();
     if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
     held[e.code] = true;
@@ -3423,7 +3518,7 @@
         GameAudio.sfx("confirm");
         enterMap("pallet_town", 5, 6, "down", false);
         game.mode = "overworld";
-        saveGame();
+        saveCheckpoint();
         openDialog(["Welcome home, CHAMPION {PLAYER}!", "POST-GAME UNLOCKED: CERULEAN CAVE (MEWTWO) and POWER PLANT (ZAPDOS) await!"]);
       }
       return;
@@ -3861,8 +3956,16 @@
 
   // ---- UPDATE LOOP ----
   let lastT = performance.now();
+  let fastForward = false;
+  document.addEventListener("visibilitychange", () => { lastT = performance.now(); });
   function update(dt) {
     game.time += dt;
+    if (game.titleLegendBurst > 0) game.titleLegendBurst = Math.max(0, game.titleLegendBurst - dt);
+    if (game.mode === "credits") game.creditsScroll = Math.min(260, game.creditsScroll + 27 * dt);
+    if (game.anneDepartureDelay > 0) {
+      game.anneDepartureDelay = Math.max(0, game.anneDepartureDelay - dt);
+      if (game.anneDepartureDelay === 0) openDialog(["WHOOOOSH! The S.S. ANNE blew its horn and set sail for distant seas!"]);
+    }
     if (game.glitchFx > 0) game.glitchFx = Math.max(0, game.glitchFx - dt);
     if (game.musicFx > 0) game.musicFx = Math.max(0, game.musicFx - dt);
     if (game.haunterFx > 0) game.haunterFx = Math.max(0, game.haunterFx - dt);
@@ -3956,15 +4059,18 @@
       return;
     }
 
-    if (game.mode === "overworld" || game.mode === "battle" || game.mode === "menu" || game.mode === "town_map" || game.mode === "pc") {
-      game.playTime = (game.playTime || 0) + dt;
-    }
     if (game.badgePolish > 0) game.badgePolish = Math.max(0, game.badgePolish - dt);
     if (game.dexCheer > 0) game.dexCheer = Math.max(0, game.dexCheer - dt);
     if (game.townMapPing > 0) game.townMapPing = Math.max(0, game.townMapPing - dt);
     if (game.flyAnim) {
-      game.flyAnim.t += dt;
-      if (game.flyAnim.t >= game.flyAnim.dur) game.flyAnim = null;
+      const flight = game.flyAnim;
+      const before = flight.t;
+      flight.t += dt;
+      if (before < 0.34 && flight.t >= 0.34) {
+        transitionToMap(flight.mapId, flight.x, flight.y, "down");
+        return;
+      }
+      if (flight.t >= flight.dur) game.flyAnim = null;
     }
     if (game.lavenderGhost) {
       game.lavenderGhost.t += dt;
@@ -4289,7 +4395,6 @@
     Pixel.drawText(ctx, "#" + String(spMeta.num).padStart(3, "0") + " " + spMeta.name, 162, 183, "#fff3b0", 1, "#181436");
 
     if (game.titleLegendBurst > 0) {
-      game.titleLegendBurst = Math.max(0, game.titleLegendBurst - 0.02);
       Pixel.drawText(ctx, "KANTO LEGEND!", 118, 82, "#ffe066", 1, "#181436");
     }
 
@@ -5399,7 +5504,7 @@
     game.party.slice(0, 6).forEach((m, i) => {
       ctx.drawImage(PokemonArt.getSprite(m.id, false), 28 + i * 44, 152, 40, 40);
     });
-    Pixel.drawText(ctx, "Game saved! Press Z to keep exploring Kanto.", 32, 202, "#4c638c", 1);
+    Pixel.drawText(ctx, "Press Z to keep exploring Kanto.", 64, 202, "#4c638c", 1);
   }
 
   function drawNamingScreen() {
@@ -5461,7 +5566,6 @@
   }
 
   function drawCredits() {
-    game.creditsScroll = (game.creditsScroll || 0) + 0.45;
     ctx.fillStyle = "#0b0e1c"; ctx.fillRect(0, 0, 320, 240);
     // Twinkling pixel starfield
     for (let i = 0; i < 40; i++) {
@@ -5470,7 +5574,7 @@
       const bright = ((Math.floor(game.time * 4) + i) % 5 === 0) ? "#ffe46b" : "#8ea4d6";
       ctx.fillStyle = bright; ctx.fillRect(sx, sy, 2, 2);
     }
-    const baseY = 230 - Math.min(260, game.creditsScroll);
+    const baseY = 230 - game.creditsScroll;
     const lines = [
       ["POKéMON RED", "#ff5757", 2],
       ["PIXEL ART REMAKE", "#ffe066", 1],
@@ -5787,14 +5891,14 @@
 
   // Basic Gamepad polling
   let prevPad = {};
-  function pollGamepad() {
+  function pollGamepad(paused) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const pad = pads[0];
     if (!pad) return;
     const mapBtn = (idx, code) => {
       const down = !!pad.buttons[idx]?.pressed;
-      held[code] = down;
-      if (down && !prevPad[code]) onKeyPress(code);
+      held[code] = !paused && down;
+      if (!paused && down && !prevPad[code]) onKeyPress(code);
       prevPad[code] = down;
     };
     mapBtn(12, "ArrowUp"); mapBtn(13, "ArrowDown"); mapBtn(14, "ArrowLeft"); mapBtn(15, "ArrowRight");
@@ -5802,16 +5906,30 @@
   }
 
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastT) / 1000);
+    const elapsed = Math.max(0, now - lastT);
     lastT = now;
-    pollGamepad();
-    update(dt);
-    render();
+    const paused = secretMenu.open || document.hidden;
+    pollGamepad(paused);
+    if (!paused) {
+      if (saveModes.has(game.mode) || game.mode === "battle" || game.mode === "forget_move") {
+        game.playTime += elapsed / 1000;
+        if (options.autoSaveEnabled) autoSaveElapsed += elapsed;
+      }
+      const dt = Math.min(0.05, elapsed / 1000);
+      const steps = fastForward ? options.fastForwardSpeed : 1;
+      for (let i = 0; i < steps; i++) {
+        update(dt);
+        if (options.autoSaveEnabled && autoSaveElapsed >= options.autoSaveMinutes * 60_000 &&
+            now >= nextAutoSaveAttempt && canSaveNow() && !saveGame()) nextAutoSaveAttempt = now + 5000;
+      }
+      render();
+    }
     requestAnimationFrame(loop);
   }
 
   window.GameInput = {
     press(code) {
+      if (secretMenu.open) return;
       GameAudio.unlock();
       held[code] = true;
       onKeyPress(code);
@@ -5819,29 +5937,13 @@
     release(code) {
       held[code] = false;
     },
+    clear() {
+      for (const code of Object.keys(held)) held[code] = false;
+    },
     updateScale: updateCanvasScale
   };
   if (window.MobileFrame) window.MobileFrame.applyLayout();
 
-  function refreshSaveMeta() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      game.hasSave = !!raw;
-      if (raw) {
-        const d = JSON.parse(raw);
-        game.saveMeta = {
-          name: d.playerName || "RED",
-          badges: (d.badges || []).length,
-          dexCaught: Object.keys(d.dexCaught || {}).length,
-          dexSeen: Object.keys(d.dexSeen || {}).length,
-          party: (d.party || []).slice(0, 6).map(p => p.id),
-          mapId: d.mapId || "pallet_town"
-        };
-      } else {
-        game.saveMeta = null;
-      }
-    } catch (_) { game.hasSave = false; game.saveMeta = null; }
-  }
   refreshSaveMeta();
   GameAudio.playMusic("intro");
   requestAnimationFrame(loop);
@@ -5853,7 +5955,14 @@
     interactFacing,
     onKeyPress,
     openTownMap,
+    openQuickMap,
     saveGame,
+    canSaveNow,
+    getSaveFile,
+    parseSaveFile,
+    replaceSaveFile,
+    resetAutoSaveClock,
+    setFastForward(enabled) { fastForward = enabled; },
     options,
     saveOptions
   };
