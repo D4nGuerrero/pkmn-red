@@ -158,14 +158,15 @@
     /* Portrait Handheld Dimensions */
     html.gb-portrait {
       --gb-portrait-height: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 880px);
-      --gb-portrait-min-height: clamp(430px, calc(100dvh - 120px), 520px);
-      --gb-portrait-offset: min(var(--gb-portrait-top, 0px), max(0px, calc(var(--gb-portrait-height) - var(--gb-portrait-min-height))));
+      --gb-portrait-offset: max(0px, min(var(--gb-portrait-top, 0px), var(--gb-portrait-max-down, 280px)));
+      --gb-portrait-shift: var(--gb-portrait-move, 0px);
     }
     html.gb-portrait #gb-shell {
       width: min(100vw, 440px);
       /* Keep the same space in the page so shortening the shell moves only its top. */
       height: calc(var(--gb-portrait-height) - var(--gb-portrait-offset));
       margin-top: var(--gb-portrait-offset);
+      transform: translateY(var(--gb-portrait-shift));
       padding: 14px 16px 18px;
       border-radius: 22px 22px 62px 22px;
       justify-content: flex-start;
@@ -476,8 +477,13 @@
     }
     .gb-ff-wrap .gb-btn-pill[aria-pressed="true"] {
       transform: translateY(2px);
-      filter: brightness(1.22);
-      box-shadow: 0 0 0 3px var(--ap-well), 0 1px 0 #0f0e13, 0 0 8px rgba(255, 255, 255, 0.22);
+      filter: brightness(1.18);
+      background: linear-gradient(180deg, #f0d27a 0%, #c9a24a 48%, #8d6a22 100%);
+      box-shadow: 0 0 0 3px var(--ap-well), 0 1px 0 #5a4310, 0 0 10px rgba(255, 214, 110, 0.55);
+    }
+    .gb-ff-wrap:has(.gb-btn-pill[aria-pressed="true"]) .gb-pill-label {
+      color: #ffe7a8;
+      text-shadow: 0 0 6px rgba(255, 214, 110, 0.7);
     }
     .gb-btn-pill {
       width: 52px;
@@ -836,11 +842,14 @@
         inset 0 2px 4px rgba(65, 68, 101, 0.45);
     }
     html.gb-landscape .gb-ff-wrap .gb-btn-pill[aria-pressed="true"] {
-      background: radial-gradient(circle at 50% 60%, #dadbe6 0%, #bbbdcf 60%, #9fa1b8 100%);
+      background: radial-gradient(circle at 38% 24%, #fff3c4 0%, #e2c36a 50%, #b8903a 100%);
       box-shadow:
-        0 0 0 3px rgba(115, 119, 154, 0.26),
-        0 0 10px rgba(255, 255, 255, 0.80),
-        inset 0 2px 4px rgba(65, 68, 101, 0.45);
+        0 0 0 3px rgba(184, 144, 58, 0.40),
+        0 0 12px rgba(255, 214, 110, 0.75),
+        inset 0 2px 4px rgba(90, 67, 16, 0.35);
+    }
+    html.gb-landscape .gb-ff-wrap:has(.gb-btn-pill[aria-pressed="true"]) .gb-pill-label {
+      color: #8d6a22;
     }
     html.gb-landscape .gb-ff-wrap:not([hidden]) {
       position: absolute;
@@ -991,6 +1000,26 @@
       cursor: pointer;
     }
     #extra-ff-desktop[aria-pressed="true"] { background: #f5df9d; color: #291b46; border-color: #fff0c3; }
+    #ff-badge {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      z-index: 4;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(20, 12, 8, 0.82);
+      color: #ffe7a8;
+      font: 800 12px/1 ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: 0.08em;
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(255, 214, 110, 0.35);
+    }
+    #ff-badge[hidden] { display: none; }
+    html.gb-active #ff-badge { top: 30px; right: 24px; }
+    html.gb-landscape #ff-badge { top: 8px; right: 8px; }
+    html.ff-active canvas#game,
+    html.ff-active.gb-active canvas#game,
+    html.ff-active.gb-landscape canvas#game { box-shadow: 0 0 0 2px rgba(255, 214, 110, 0.7); }
     html.gb-active #extra-ff-desktop, #extra-ff-desktop[hidden] { display: none; }
     #extra-status:not(:empty) {
       position: absolute;
@@ -1036,8 +1065,8 @@
     .nt-checks label, .nt-row label:has(input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
     #nontendo-menu input[type="checkbox"] { width: 17px; height: 17px; accent-color: #d8baff; }
     .nt-range { display: flex; align-items: center; gap: 8px; }
-    #nt-top-offset { width: min(29vw, 138px); accent-color: #d8baff; }
-    #nt-top-offset-value { min-width: 6ch; text-align: right; }
+    #nt-top-offset, #nt-shift { width: min(29vw, 138px); accent-color: #d8baff; }
+    #nt-top-offset-value, #nt-shift-value { min-width: 10ch; text-align: right; }
     #nontendo-menu button, #nontendo-menu select, #nontendo-menu input[type="number"] { min-height: 34px; padding: 4px 8px; }
     #nontendo-menu button { cursor: pointer; }
     #nontendo-menu button:hover, #gb-extra-controls button:hover, #extra-ff-desktop:hover { border-color: #ebd5ff; }
@@ -1228,6 +1257,7 @@
           <span>STEREO SOUND</span>
         </div>
         <canvas id="game" width="320" height="240"></canvas>
+        <div id="ff-badge" hidden aria-live="polite">» 2×</div>
         <div class="gb-bezel-brand">
           <div class="gb-brand-row">
             <span class="brand-gbc">PIXEL BOY</span>
@@ -1236,7 +1266,7 @@
           </div>
         </div>
       </div>
-      <button class="nontendo-logo" type="button" aria-haspopup="dialog" aria-controls="nontendo-menu" aria-keyshortcuts="Shift+F2"><span>Nontendo</span></button>
+      <button class="nontendo-logo" type="button" aria-haspopup="dialog" aria-controls="nontendo-menu" aria-keyshortcuts="Shift+F2"><span>Nontendi</span></button>
     </div>
 
     <div id="gb-extra-controls" role="group" aria-label="Extra game controls" hidden>
@@ -1329,7 +1359,7 @@
         <div class="gb-meta-pills">
           <div class="gb-pill-wrap gb-ff-wrap" hidden>
             <button id="extra-ff" type="button" class="gb-btn-pill" aria-label="Fast-forward" aria-pressed="false"></button>
-            <span class="gb-pill-label">FF</span>
+            <span class="gb-pill-label" id="extra-ff-label">FF</span>
           </div>
           <div class="gb-pill-wrap gb-select-wrap">
             <button type="button" class="gb-btn-pill" data-gb-code="ShiftLeft" aria-label="SELECT"></button>
@@ -1366,7 +1396,7 @@
 
   <dialog id="nontendo-menu" aria-labelledby="nt-title">
     <header>
-      <h2 id="nt-title">Nontendo</h2>
+      <h2 id="nt-title">Nontendi</h2>
       <form method="dialog"><button type="submit" autofocus>Close</button></form>
     </header>
     <fieldset>
@@ -1412,6 +1442,13 @@
         <div class="nt-range">
           <input id="nt-top-offset" type="range" min="0" max="280" value="0" />
           <output id="nt-top-offset-value" for="nt-top-offset">0 px</output>
+        </div>
+      </div>
+      <div class="nt-row">
+        <label for="nt-shift">Move up / down</label>
+        <div class="nt-range">
+          <input id="nt-shift" type="range" min="-120" max="120" value="0" />
+          <output id="nt-shift-value" for="nt-shift">0 px</output>
         </div>
       </div>
     </fieldset>

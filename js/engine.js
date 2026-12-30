@@ -21,6 +21,7 @@
     autoSaveEnabled: true,
     autoSaveMinutes: 5,
     portraitTopOffset: null,
+    portraitShift: 0,
     couchView: false
   };
   try {
@@ -38,11 +39,15 @@
       if (Number.isFinite(savedOpt.autoSaveMinutes) && savedOpt.autoSaveMinutes >= 0.1 && savedOpt.autoSaveMinutes <= 1440) {
         options.autoSaveMinutes = savedOpt.autoSaveMinutes;
       }
-      if (Number.isInteger(savedOpt.portraitTopOffset) && savedOpt.portraitTopOffset >= 0 && savedOpt.portraitTopOffset <= 280) {
-        options.portraitTopOffset = savedOpt.portraitTopOffset;
+      if (Number.isInteger(savedOpt.portraitTopOffset) && savedOpt.portraitTopOffset >= -120 && savedOpt.portraitTopOffset <= 280) {
+        if (savedOpt.portraitTopOffset < 0) options.portraitShift = savedOpt.portraitTopOffset;
+        else options.portraitTopOffset = savedOpt.portraitTopOffset;
       } else if ([600, 680, 760].includes(savedOpt.portraitHeightLimit)) {
         const portraitHeight = Math.min(880, Math.max(window.innerHeight, window.innerWidth));
         options.portraitTopOffset = Math.max(0, portraitHeight - savedOpt.portraitHeightLimit);
+      }
+      if (Number.isInteger(savedOpt.portraitShift) && savedOpt.portraitShift >= -120 && savedOpt.portraitShift <= 120) {
+        options.portraitShift = savedOpt.portraitShift;
       }
     }
   } catch (_) {}
@@ -70,7 +75,11 @@
       const stage = document.getElementById("stage");
       const logo = document.querySelector(".nontendo-logo");
       const roomW = shell.clientWidth - cssPixels(shell, "paddingLeft", "paddingRight");
-      const roomH = shell.clientHeight - cssPixels(shell, "paddingTop", "paddingBottom");
+      // Portrait height changes move the shell; keep the LCD sized from the full frame.
+      const portraitDown = !land && document.documentElement.classList.contains("gb-portrait")
+        ? Math.max(0, parseFloat(getComputedStyle(shell).marginTop) || 0) : 0;
+      const shellH = shell.clientHeight + portraitDown;
+      const roomH = shellH - cssPixels(shell, "paddingTop", "paddingBottom");
       const stageW = cssPixels(stage, "paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth");
       const stageH = cssPixels(stage, "paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth");
       const logoHeight = logo.offsetHeight + cssPixels(logo, "marginTop", "marginBottom");
@@ -88,7 +97,7 @@
         const deckHeight = cssPixels(deck, "paddingTop", "paddingBottom", "rowGap")
           + deck.querySelector(".gb-main-row").offsetHeight + deck.querySelector(".gb-bottom-row").offsetHeight;
         availW = roomW - stageW;
-        availH = Math.max(1, Math.min(shell.clientHeight * 0.40, roomH - stageH - bezel - logoHeight - deckHeight - extraHeight));
+        availH = Math.max(1, Math.min(shellH * 0.40, roomH - stageH - bezel - logoHeight - deckHeight - extraHeight));
       }
       const ratio = Math.min(availW / 320, availH / 240);
       canvas.style.width = Math.floor(320 * ratio) + "px";

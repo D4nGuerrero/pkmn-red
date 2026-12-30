@@ -13,11 +13,15 @@
   const minutes = byId("nt-minutes");
   const topOffset = byId("nt-top-offset");
   const topOffsetValue = byId("nt-top-offset-value");
+  const shift = byId("nt-shift");
+  const shiftValue = byId("nt-shift-value");
   const fileInput = byId("nt-file");
   const importButton = byId("nt-import");
   const importConfirm = byId("nt-import-confirm");
   const status = byId("nt-status");
   const extraStatus = byId("extra-status");
+  const fastLabel = byId("extra-ff-label");
+  const fastBadge = byId("ff-badge");
   let fastForward = false;
   let statusTimer;
   let selection = 0;
@@ -33,6 +37,10 @@
     fastDesktop.textContent = `» ${options.fastForwardSpeed}×`;
     fastDesktop.setAttribute("aria-pressed", pressed);
     fastDesktop.title = title;
+    fastLabel.textContent = fastForward ? `${options.fastForwardSpeed}×` : "FF";
+    fastBadge.hidden = !fastForward;
+    fastBadge.textContent = `» ${options.fastForwardSpeed}×`;
+    document.documentElement.classList.toggle("ff-active", fastForward);
   }
 
   function refreshExtraButtons() {
@@ -44,16 +52,47 @@
     mapButton.hidden = !options.showTownMap;
     extras.hidden = fastDesktop.hidden && quickSaveButton.hidden && mapButton.hidden;
     refreshFastForward();
-    window.GameInput.updateScale();
+    refreshDisplay();
+  }
+
+  function outerHeight(el) {
+    if (!el || el.hidden) return 0;
+    const css = getComputedStyle(el);
+    return el.offsetHeight + (parseFloat(css.marginTop) || 0) + (parseFloat(css.marginBottom) || 0);
+  }
+
+  function portraitDownLimit() {
+    const root = document.documentElement;
+    if (!root.classList.contains("gb-portrait")) return 280;
+    const shell = byId("gb-shell");
+    const full = shell.getBoundingClientRect().height + Math.max(0, parseFloat(getComputedStyle(shell).marginTop) || 0);
+    const pad = (parseFloat(getComputedStyle(shell).paddingTop) || 0) + (parseFloat(getComputedStyle(shell).paddingBottom) || 0);
+    const deck = byId("gb-controls");
+    const deckCss = getComputedStyle(deck);
+    const deckMin = (parseFloat(deckCss.paddingTop) || 0) + (parseFloat(deckCss.paddingBottom) || 0)
+      + (parseFloat(deckCss.rowGap) || 0)
+      + deck.querySelector(".gb-main-row").offsetHeight + deck.querySelector(".gb-bottom-row").offsetHeight;
+    const needed = pad + outerHeight(byId("stage")) + outerHeight(document.querySelector(".nontendo-logo"))
+      + outerHeight(extras) + deckMin;
+    return Math.max(0, Math.min(280, Math.floor(full - needed)));
   }
 
   function refreshDisplay() {
     const root = document.documentElement;
-    const offset = options.portraitTopOffset ?? (options.couchView ? 96 : 0);
+    window.GameInput.updateScale();
+    const maxDown = portraitDownLimit();
+    root.style.setProperty("--gb-portrait-max-down", `${maxDown}px`);
+    topOffset.max = String(maxDown);
+    const requested = options.portraitTopOffset ?? (options.couchView ? 96 : 0);
+    const offset = Math.max(0, Math.min(maxDown, requested));
+    const move = Math.max(-120, Math.min(120, options.portraitShift || 0));
     root.classList.toggle("couch-view", options.couchView);
     root.style.setProperty("--gb-portrait-top", `${offset}px`);
-    topOffset.value = offset;
+    root.style.setProperty("--gb-portrait-move", `${move}px`);
+    topOffset.value = String(offset);
+    shift.value = String(move);
     refreshTopOffsetValue();
+    refreshShiftValue();
     window.GameInput.updateScale();
   }
 
@@ -64,9 +103,23 @@
     topOffset.setAttribute("aria-valuetext", `${pixels} pixels`);
   }
 
+  function refreshShiftValue() {
+    const pixels = shift.valueAsNumber;
+    const label = pixels > 0 ? `${pixels} px down` : pixels < 0 ? `${Math.abs(pixels)} px up` : "0 px";
+    shiftValue.value = label;
+    shift.setAttribute("aria-valuetext", label);
+  }
+
   function refreshAutoSave() {
     minutes.disabled = !options.autoSaveEnabled;
     game.resetAutoSaveClock();
+  }
+
+  function persistMenuSettings() {
+    if (minutes.reportValidity()) options.autoSaveMinutes = Number(minutes.value);
+    options.portraitTopOffset = topOffset.valueAsNumber;
+    options.portraitShift = shift.valueAsNumber;
+    game.saveOptions();
   }
 
   function bindSetting(id, key, apply, type = "check") {
@@ -86,6 +139,7 @@
     window.GameInput.clear();
     minutes.value = options.autoSaveMinutes;
     refreshTopOffsetValue();
+    refreshShiftValue();
     status.textContent = "";
     menu.showModal();
   }
@@ -115,7 +169,10 @@
     event.stopImmediatePropagation();
     if (!event.repeat) openMenu();
   }, true);
-  menu.addEventListener("close", clearImport);
+  menu.addEventListener("close", () => {
+    persistMenuSettings();
+    clearImport();
+  });
 
   bindSetting("nt-show-ff", "showFastForward", refreshExtraButtons);
   bindSetting("nt-show-save", "showQuickSave", refreshExtraButtons);
@@ -125,9 +182,25 @@
   topOffset.addEventListener("input", () => {
     options.portraitTopOffset = topOffset.valueAsNumber;
     refreshDisplay();
+    game.saveOptions();
   });
   topOffset.addEventListener("change", game.saveOptions);
-  if (window.ResizeObserver) new ResizeObserver(refreshTopOffsetValue).observe(byId("gb-shell"));
+  shift.addEventListener("input", () => {
+    options.portraitShift = shift.valueAsNumber;
+    refreshDisplay();
+    game.saveOptions();
+  });
+  shift.addEventListener("change", game.saveOptions);
+  minutes.addEventListener("input", () => {
+    if (!minutes.reportValidity()) return;
+    options.autoSaveMinutes = Number(minutes.value);
+    game.resetAutoSaveClock();
+    game.saveOptions();
+  });
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    refreshTopOffsetValue();
+    refreshShiftValue();
+  }).observe(byId("gb-shell"));
   bindSetting("nt-auto-save", "autoSaveEnabled", refreshAutoSave);
   bindSetting("nt-minutes", "autoSaveMinutes", refreshAutoSave, "number");
   minutes.disabled = !options.autoSaveEnabled;
@@ -141,8 +214,21 @@
     fastForward = !fastForward;
     refreshFastForward();
   }
-  fastButton.addEventListener("click", toggleFastForward);
-  fastDesktop.addEventListener("click", toggleFastForward);
+  function bindFastForward(button) {
+    let skipClick = false;
+    button.addEventListener("pointerup", (event) => {
+      if (event.pointerType === "mouse") return;
+      skipClick = true;
+      toggleFastForward();
+      setTimeout(() => { skipClick = false; }, 0);
+    });
+    button.addEventListener("click", () => {
+      if (skipClick) return;
+      toggleFastForward();
+    });
+  }
+  bindFastForward(fastButton);
+  bindFastForward(fastDesktop);
   quickSaveButton.addEventListener("click", () => showExtraStatus(saveNow()));
   mapButton.addEventListener("click", () => {
     if (!game.openQuickMap()) showExtraStatus("Map is available in the overworld.");
