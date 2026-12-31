@@ -12,6 +12,12 @@
   <link rel="icon" type="image/png" href="icons/lilac-icon-192.png" />
   <link rel="apple-touch-icon" href="icons/lilac-apple-touch-icon.png" />
   <title>POKéMON RED — Pixel Art Remake</title>
+  <!-- Installed app only: the icon grows into the console (js/launch.js). Add ?launch to see it in a browser. -->
+  <link rel="stylesheet" href="css/launch.css" />
+  <script>
+    if (navigator.standalone || matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches ||
+        new URLSearchParams(location.search).has("launch")) document.documentElement.classList.add("launching");
+  </script>
   <style>
     @font-face {
       font-family: "RO Spritendo";
@@ -1101,6 +1107,19 @@
   </style>
 </head>
 <body>
+  <div id="launch" aria-hidden="true">
+    <div class="lc-back"></div>
+    <div class="lc-body"></div>
+    <div class="lc-part lc-shell"></div>
+    <div class="lc-part lc-bezel"></div>
+    <div class="lc-part lc-dpad"></div>
+    <div class="lc-part lc-b"></div>
+    <div class="lc-part lc-a"></div>
+    <div class="lc-part lc-select"></div>
+    <div class="lc-part lc-start"></div>
+    <canvas class="lc-part lc-screen" width="211" height="171"></canvas>
+  </div>
+
   <label class="ios-haptic" id="ios-haptic-label" aria-hidden="true">
     <input type="checkbox" switch id="ios-haptic-switch" tabindex="-1" />
   </label>
@@ -1569,6 +1588,7 @@
   <script src="js/art.js"></script>
   <script src="js/mobile_frame.js"></script>
   <script src="js/charizard_intro.js"></script>
+  <script src="js/launch.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/nontendo.js"></script>
 </body>

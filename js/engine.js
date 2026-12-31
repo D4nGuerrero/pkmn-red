@@ -9591,9 +9591,11 @@
 
   refreshSaveMeta();
   // Start once the finished drawings are in, or after 2 seconds on a very slow connection.
-  Promise.race([Art.ready, new Promise((go) => setTimeout(go, 2000))]).finally(
-    () => requestAnimationFrame(loop),
-  );
+  // In the installed app, the icon first grows into the console; the intro waits for it.
+  Promise.race([Art.ready, new Promise((go) => setTimeout(go, 2000))])
+    .catch(() => {})
+    .then(() => Launch.play())
+    .finally(() => requestAnimationFrame(loop));
 
   window.__GAME__ = {
     state: game,
