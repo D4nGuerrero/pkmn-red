@@ -27,7 +27,10 @@ self.addEventListener("activate", (event) => {
 
 async function saveEverything() {
   const cache = await caches.open(CACHE);
-  await savePage(cache, HOME, [new URL("assets/couch-view.webp", HOME).href]);
+  await savePage(cache, HOME, [
+    new URL("assets/couch-view.webp", HOME).href,
+    new URL("assets/fonts/ro-spritendo.otf", HOME).href,
+  ]);
   // Extras: the game still installs if one of these is missing.
   await savePage(cache, ART_PAGE).catch(() => {});
   await saveDrawings(cache).catch(() => {});

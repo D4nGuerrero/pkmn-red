@@ -13,6 +13,13 @@
   <link rel="apple-touch-icon" href="icons/lilac-apple-touch-icon.png" />
   <title>POKéMON RED — Pixel Art Remake</title>
   <style>
+    @font-face {
+      font-family: "RO Spritendo";
+      src: url("assets/fonts/ro-spritendo.otf") format("opentype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body {
       width: 100%; height: 100%;
@@ -307,11 +314,11 @@
         0 1px 0 rgba(222, 210, 255, 0.40);
     }
     .nontendo-logo span {
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-      font-style: italic;
-      font-weight: 800;
+      font-family: "RO Spritendo", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-style: normal;
+      font-weight: 600;
       font-size: 14px;
-      letter-spacing: -0.03em;
+      letter-spacing: 0;
       line-height: 1;
       color: var(--ap-ink);
       text-shadow: 0 1px 1px rgba(22, 10, 58, 0.7);
@@ -1066,7 +1073,12 @@
     }
     #nontendo-menu::backdrop { background: #100a20bb; }
     #nontendo-menu header, .nt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    #nontendo-menu h2 { font-size: 19px; }
+    #nontendo-menu h2 {
+      font-family: "RO Spritendo", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-weight: 600;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
     #nontendo-menu fieldset { border: 0; min-width: 0; margin-top: 14px; }
     #nontendo-menu legend { width: 100%; padding: 0 0 5px; border-bottom: 1px solid #9b80be75; color: #e4d0ff; font-weight: bold; }
     .nt-row { min-height: 34px; margin-top: 5px; }
@@ -1275,7 +1287,7 @@
           </div>
         </div>
       </div>
-      <button class="nontendo-logo" type="button" aria-haspopup="dialog" aria-controls="nontendo-menu" aria-keyshortcuts="Shift+F2"><span>Nontendi</span></button>
+      <button class="nontendo-logo" type="button" aria-haspopup="dialog" aria-controls="nontendo-menu" aria-keyshortcuts="Shift+F2"><span>Noentiendo</span></button>
     </div>
 
     <div id="gb-extra-controls" role="group" aria-label="Extra game controls" hidden>
@@ -1405,7 +1417,7 @@
 
   <dialog id="nontendo-menu" aria-labelledby="nt-title">
     <header>
-      <h2 id="nt-title">Nontendi</h2>
+      <h2 id="nt-title">Noentiendo</h2>
       <form method="dialog"><button type="submit" autofocus>Close</button></form>
     </header>
     <fieldset>

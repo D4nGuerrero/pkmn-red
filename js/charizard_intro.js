@@ -156,6 +156,20 @@ window.CharizardIntro = (function () {
     const cry = ease((time - 0.88) / 0.22) * (1 - ease((time - 1.42) / 0.38));
     const blast = ease((time - 1.76) / 0.24) * (1 - ease((time - 3.08) / 0.34));
     const lean = strength * (blast * 5 - cry * 11);
+    // Fiery backlight and drifting embers around the dragon
+    ink.save();
+    if (blast > 0.02) {
+      glow(ink, 188, 172, 205, 'rgba(255,116,22,' + (blast * 0.3).toFixed(2) + ')');
+      for (let i = 0; i < 34; i++) {
+        const p = (time * (0.22 + (i % 5) * 0.045) + i * 0.173) % 1;
+        const x = 36 + ((i * 41) % 270) + Math.sin(time * 2.2 + i) * 10;
+        const y = 228 - p * 178 + ((i * 19) % 54);
+        ink.globalAlpha = Math.sin(p * Math.PI) * blast * 0.75;
+        ink.fillStyle = i % 3 === 0 ? '#fff3a8' : i % 3 === 1 ? '#ffb347' : '#ff7a1a';
+        ink.fillRect(Math.round(x), Math.round(y), 2 + (i % 3), 2 + (i % 2));
+      }
+    }
+    ink.restore();
     wing(166, 141, 1, flap, advance);
     wing(124, 144, -1, flap, advance);
 

@@ -50,6 +50,25 @@ window.Battle = (function() {
     return "youngster";
   }
 
+  function battleTrackFor(biome, kind) {
+    if (biome === "champion") return "champion_battle";
+    if (biome.startsWith("e4_") || biome.startsWith("gym_")) return "e4_battle";
+    if (kind === "trainer" || kind === "rival") return "trainer_battle";
+    return "battle";
+  }
+  function battleTrack() {
+    if (!state) return "battle";
+    return battleTrackFor(state.biome || "grass", state.kind);
+  }
+  function playJingle(name) {
+    GameAudio.playMusic(name, {
+      once: true,
+      onEnd: () => {
+        if (state) GameAudio.playMusic(battleTrack());
+      },
+    });
+  }
+
   function start(opts) {
     // opts: { game, kind: "wild"|"trainer", trainer?, enemyParty: [mon...], biome: "grass"|"forest"|"gym"|"lab", onEnd(won) }
     const game = opts.game;
@@ -58,9 +77,12 @@ window.Battle = (function() {
 
     VFX.clear();
     const bBiome = resolveBiome(opts);
-    if (bBiome === "champion") GameAudio.playMusic("champion_battle");
-    else if (bBiome.startsWith("e4_")) GameAudio.playMusic("e4_battle");
-    else GameAudio.playMusic("battle");
+    const startMusic = () => {
+      if (bBiome === "champion") GameAudio.playMusic("champion_battle");
+      else if (bBiome.startsWith("e4_") || bBiome.startsWith("gym_")) GameAudio.playMusic("e4_battle");
+      else if (opts.kind === "trainer" || opts.kind === "rival") GameAudio.playMusic("trainer_battle");
+      else GameAudio.playMusic("battle");
+    };
 
     const enemy = opts.enemyParty[0];
     game.markSeen(enemy.id);
@@ -70,7 +92,7 @@ window.Battle = (function() {
       kind: opts.kind,
       trainer: opts.trainer || null,
       biome: resolveBiome(opts),
-      trainerPortrait: opts.kind === "trainer" ? resolveTrainerPortrait(opts.trainer) : null,
+      trainerPortrait: (opts.kind === "trainer" || opts.kind === "rival") ? resolveTrainerPortrait(opts.trainer) : null,
       trainerSlide: opts.kind === "trainer" ? 0 : 1,
       showTrainerIntro: opts.kind === "trainer",
       evoAnim: null,
@@ -99,6 +121,15 @@ window.Battle = (function() {
       eHidden: false,
       onEnd: opts.onEnd
     };
+
+    if (opts.musicDelay > 0) {
+      const myBattle = state;
+      setTimeout(() => {
+        if (state && state === myBattle) startMusic();
+      }, opts.musicDelay);
+    } else {
+      startMusic();
+    }
 
     if (opts.kind === "wild") {
       queueMessages(["Wild " + enemy.name + " appeared!", "Go! " + game.party[playerIdx].name + "!"], () => { state.phase = "menu"; });
@@ -214,6 +245,7 @@ window.Battle = (function() {
       return;
     }
     const move = GameData.MOVES[slot.id];
+    if (slot.id === "sing") playJingle("jigglypuff_song");
     if (slot.pp > 0) slot.pp--;
     const prefix = isPlayer ? "" : "Enemy ";
     const targetPrefix = isPlayer ? "Enemy " : "";
@@ -358,6 +390,12 @@ window.Battle = (function() {
       const expGain = Math.max(12, Math.floor((sp.baseExp * em.level * trainerBonus) / 7));
       const lines = [(state.kind === "wild" ? "Wild " : "Enemy ") + em.name + " fainted!"];
       lines.push(pm.name + " gained " + expGain + " EXP. Points!");
+      if (state.enemyIdx + 1 >= state.enemyParty.length) {
+        const b = state.biome || "grass";
+        if (b === "champion" || b.startsWith("e4_") || b.startsWith("gym_")) playJingle("victory_gym");
+        else if (state.kind === "trainer" || state.kind === "rival") playJingle("victory_trainer");
+        else playJingle("victory_wild");
+      }
 
       // Apply EXP & Level ups!
       pm.exp += expGain;
@@ -365,7 +403,7 @@ window.Battle = (function() {
         pm.level++;
         GameData.recalcStats(pm, false);
         lines.push(pm.name + " grew to level " + pm.level + "!");
-        GameAudio.sfx("levelup");
+        playJingle("jingle_levelup");
         // Check new moves
         const psp = GameData.SPECIES[pm.id];
         for (const [lv, mId] of psp.learnset) {
@@ -425,7 +463,7 @@ window.Battle = (function() {
           state.evoAnim = { ...ev, t: 0, dur: 3.4, done: false };
           state.phase = "evo";
           state.afterEvo = afterExp;
-          GameAudio.sfx("levelup");
+          GameAudio.playMusic("evolution");
         } else {
           afterExp();
         }
@@ -541,6 +579,7 @@ window.Battle = (function() {
         const cb = state.afterEvo;
         state.evoAnim = null;
         state.afterEvo = null;
+        GameAudio.playMusic(battleTrack());
         if (cb) cb();
       }
       return;
@@ -565,7 +604,7 @@ window.Battle = (function() {
           const next = ba.next;
           state.ballAnim = null;
           if (caught) {
-            GameAudio.sfx("catch");
+            playJingle("jingle_caught");
             const captured = eMon();
             state.game.markCaught(captured.id);
             const lines = ["Gotcha! " + captured.name + " was caught!"];

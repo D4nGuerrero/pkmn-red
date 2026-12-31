@@ -3,6 +3,7 @@ window.GameAudio = (function() {
   let ctx = null;
   let muted = false;
   let currentTrack = null;
+  let currentOptions = null;
   let session = null;
   let noiseBuf = null;
   let musicMaster = null;
@@ -133,7 +134,8 @@ window.GameAudio = (function() {
       mix[name] = Object.assign({}, DEFAULT_MIX[name], (raw.mix && raw.mix[name]) || {});
     }
     const stepDur = 60 / raw.bpm / 4;
-    const prepared = { layers, mix, stepDur, echoSteps: raw.echoSteps ?? 3, echoFeedback: raw.echoFeedback ?? 0.24,
+    const steps = Math.max(...layers.map(([, layer]) => layer.length));
+    const prepared = { layers, mix, stepDur, steps, echoSteps: raw.echoSteps ?? 3, echoFeedback: raw.echoFeedback ?? 0.24,
       echoReturn: raw.echoReturn ?? 0.55, echoTone: raw.echoTone ?? 3000 };
     raw._prepared = prepared;
     return prepared;
@@ -416,18 +418,25 @@ window.GameAudio = (function() {
 
   function tick() {
     const s = session;
-    if (!s || !ctx || muted || ctx.state !== "running") return;
+    if (!s || !ctx || muted || ctx.state !== "running" || s.ended) return;
     const now = ctx.currentTime;
     if (!s.started) { s.started = true; s.nextTime = now + 0.06; }
     if (s.nextTime < now - 0.25) s.nextTime = now + 0.05;
     while (s.nextTime < now + 0.20) {
+      if (s.once && s.step >= s.track.steps) {
+        s.ended = true;
+        const end = s.onEnd;
+        s.onEnd = null;
+        if (end) end();
+        return;
+      }
       scheduleStep(s, s.step, s.nextTime);
       s.step++;
       s.nextTime += s.track.stepDur;
     }
   }
 
-  function startSession(name) {
+  function startSession(name, options = currentOptions) {
     const raw = window.GameMusicTracks && window.GameMusicTracks[name];
     if (!raw) return;
     const c = ensureCtx();
@@ -435,7 +444,8 @@ window.GameAudio = (function() {
     const tr = prepareTrack(raw);
     const bus = c.createGain();
     bus.connect(musicMaster);
-    const s = { name, track: tr, bus, step: 0, nextTime: 0, started: false, sources: new Set(), echoIn: null, timer: 0 };
+    const s = { name, track: tr, bus, step: 0, nextTime: 0, started: false, sources: new Set(), echoIn: null, timer: 0,
+      once: !!(options && options.once), onEnd: (options && options.onEnd) || null, ended: false };
     const delay = c.createDelay(2.0);
     delay.delayTime.value = Math.max(0.05, Math.min(1.8, tr.stepDur * tr.echoSteps));
     const feedback = c.createGain();
@@ -482,17 +492,19 @@ window.GameAudio = (function() {
     } else stopAll();
   }
 
-  function playMusic(name) {
+  function playMusic(name, options = null) {
     if (currentTrack === name && (muted || session)) return;
     teardownSession(0.025);
     currentTrack = name;
+    currentOptions = options;
     if (!window.GameMusicTracks || !window.GameMusicTracks[name]) return;
-    startSession(name);
+    startSession(name, options);
   }
 
   function stopMusic() {
     teardownSession(0.025);
     currentTrack = null;
+    currentOptions = null;
   }
 
   // One-shot creature effects. The animation supplies the playhead so a skip,
@@ -593,8 +605,9 @@ window.GameAudio = (function() {
   }
 
   function isMuted() { return muted; }
+  function currentMusic() { return currentTrack; }
   function unlock() { ensureCtx(); }
   function needsGesture() { return !muted && !!ctx && ctx.state !== "running"; }
 
-  return { playMusic, stopMusic, sfx, setMuted, isMuted, unlock, needsGesture, playIntroSound, stopIntroSound };
+  return { playMusic, stopMusic, sfx, setMuted, isMuted, currentMusic, unlock, needsGesture, playIntroSound, stopIntroSound };
 })();
