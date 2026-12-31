@@ -212,6 +212,7 @@
     bootStarSfx: false,
     bootClashSfx: false,
     mainMenuIdx: 0,
+    townMapIdx: 0,
     optIdx: 0,
     optReturnMode: 'main_menu',
     jukeIdx: 0,
@@ -8195,7 +8196,9 @@
       ctx.fillRect(wx, 126 + (i % 3) * 16, 26, 3);
     }
     ctx.fillStyle = '#ffe58a';
-    ctx.fillRect(258, 22, 28, 28);
+    ctx.fillRect(278, 46, 24, 24);
+    ctx.fillStyle = '#fff3b8';
+    ctx.fillRect(282, 50, 12, 12);
     ctx.fillStyle = '#f6d98d';
     ctx.fillRect(0, 186, 320, 54);
     ctx.fillStyle = '#e8c06a';
@@ -9117,14 +9120,20 @@
     };
     const bm = BADGE_META[lastBadge] || BADGE_META.BOULDER;
     const badgeTitle = bm.title, badgeCol = bm.col, badgeImg = bm.img, badgeMsg = bm.msg;
-    Pixel.drawText(ctx, badgeTitle, 52, 34, badgeCol, 2, "#e8edf5");
+    const titleW = Pixel.measureText(badgeTitle, 2);
+    Pixel.drawText(ctx, badgeTitle, Math.round((320 - titleW) / 2), 34, badgeCol, 2, "#e8edf5");
     ctx.drawImage(badgeImg, 136, 62, 48, 48);
-    Pixel.drawText(ctx, "CONGRATULATIONS, " + game.playerName + "!", 72, 122, "#1e2438", 1);
-    Pixel.drawText(ctx, badgeMsg, 18, 138, "#1e2438", 1);
-    game.party.slice(0, 6).forEach((m, i) => {
-      ctx.drawImage(PokemonArt.getSprite(m.id, false), 28 + i * 44, 152, 40, 40);
+    const congrats = "CONGRATULATIONS, " + game.playerName + "!";
+    Pixel.drawText(ctx, congrats, Math.round((320 - Pixel.measureText(congrats, 1)) / 2), 120, "#1e2438", 1);
+    const badgeLines = Pixel.wrapText(badgeMsg, 44);
+    badgeLines.forEach((line, i) => {
+      Pixel.drawText(ctx, line, Math.round((320 - Pixel.measureText(line, 1)) / 2), 134 + i * 11, "#1e2438", 1);
     });
-    Pixel.drawText(ctx, "Press Z to keep exploring Kanto.", 64, 202, "#4c638c", 1);
+    game.party.slice(0, 6).forEach((m, i) => {
+      ctx.drawImage(PokemonArt.getSprite(m.id, false), 28 + i * 44, 160, 40, 40);
+    });
+    const prompt = "Press Z to keep exploring Kanto.";
+    Pixel.drawText(ctx, prompt, Math.round((320 - Pixel.measureText(prompt, 1)) / 2), 205, "#4c638c", 1);
   }
 
   function drawNamingScreen() {
@@ -9394,7 +9403,7 @@
       vermilion_city: [112, 136],
       pallet_town: [74, 156],
       fuchsia_city: [168, 168],
-      cinnabar_island: [8, 194]
+      cinnabar_island: [4, 183]
     };
     for (const n of KANTO_MAP_NODES) {
       const pos = LABEL_POS[n.id] || [n.lx, n.ly];
@@ -9464,7 +9473,7 @@
     Pixel.drawText(ctx, "B: EXIT", 268, 8, "#cbd5e0", 1);
 
     // Bottom Info & Action Box
-    const selNode = KANTO_MAP_NODES[game.townMapIdx];
+    const selNode = KANTO_MAP_NODES[game.townMapIdx] || KANTO_MAP_NODES[0];
     const selVis = !!visitedMap[selNode.id] || selNode.id === "pallet_town" || selNode.id === game.mapId;
     Pixel.drawBox(ctx, 8, 200, 304, 36, { bg: "#ffffff", borderOuter: "#181a24", borderMid: "#4a5568", borderLight: "#cbd5e0", accent: "#e53e3e" });
     Pixel.drawText(ctx, selNode.name + (selNode.id === game.mapId ? " (YOU)" : (selVis ? "  VISITED" : "  UNVISITED")), 16, 207, "#1a202c", 1);

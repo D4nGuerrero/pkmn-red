@@ -970,9 +970,13 @@ window.Battle = (function() {
       for (let fx = 0; fx < 320; fx += 32) ctx.fillRect(fx, 100, 1, 74);
     } else {
       // Sunny Kanto Sky, Drifting Pixel Clouds, Rolling Mountains, Distant Trees & Wildflower Meadow!
-      ctx.fillStyle = "#4fa4eb"; ctx.fillRect(0, 0, 320, 46);
-      ditherRow(45, "#78bdf5"); ditherRow(46, "#78bdf5");
-      ctx.fillStyle = "#78bdf5"; ctx.fillRect(0, 47, 320, 26);
+      ctx.fillStyle = "#4fa4eb"; ctx.fillRect(0, 0, 320, 47);
+      // Smooth 4-row pixel dither from deep sky blue into the horizon haze
+      ctx.fillStyle = "#78bdf5";
+      for (let dx = 0; dx < 320; dx += 8) ctx.fillRect(dx, 44, 2, 1);
+      for (let dx = 0; dx < 320; dx += 4) ctx.fillRect(dx + 2, 45, 2, 1);
+      for (let dx = 0; dx < 320; dx += 8) ctx.fillRect(dx, 46, 6, 1);
+      ctx.fillRect(0, 47, 320, 26);
       ctx.fillStyle = "#bde4ff"; ctx.fillRect(0, 70, 320, 22);
       // Drifting fluffy pixel clouds
       const drift = Math.floor((t * 3.5) % 360);
