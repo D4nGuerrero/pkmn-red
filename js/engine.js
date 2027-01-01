@@ -23,6 +23,7 @@
     portraitTopOffset: null,
     portraitShift: 0,
     couchView: false,
+    lyricText: false, // big animated words instead of the dialog box
   };
   try {
     const savedOpt = JSON.parse(localStorage.getItem(OPT_KEY) || 'null');
@@ -42,6 +43,7 @@
         'showTownMap',
         'autoSaveEnabled',
         'couchView',
+        'lyricText',
       ]) {
         if (typeof savedOpt[key] === 'boolean') options[key] = savedOpt[key];
       }
@@ -88,6 +90,11 @@
     } catch (_) {}
   }
   if (options.muted) GameAudio.setMuted(true);
+  function setSound(muted) {
+    options.muted = muted;
+    GameAudio.setMuted(muted);
+    saveOptions();
+  }
 
   // ---- SCALING (integer on desktop, crisp bezel-fit inside Atomic Purple frame) ----
   let forcedScale = 0; // 0 = auto
@@ -194,9 +201,7 @@
   const btnMute = document.getElementById('btn-mute');
   if (btnMute)
     btnMute.addEventListener('click', () => {
-      options.muted = !GameAudio.isMuted();
-      GameAudio.setMuted(options.muted);
-      saveOptions();
+      setSound(!GameAudio.isMuted());
     });
   const btnScale = document.getElementById('btn-scale');
   if (btnScale)
@@ -209,8 +214,6 @@
   const game = {
     mode: 'boot_intro', // boot_intro | title | main_menu | options | intro | overworld | battle | menu | shop | victory
     bootT: 0,
-    bootStarSfx: false,
-    bootClashSfx: false,
     mainMenuIdx: 0,
     townMapIdx: 0,
     optIdx: 0,
@@ -769,7 +772,6 @@
           game.mode === 'battle' ||
           game.mode === 'intro' ||
           game.mode === 'title' ||
-          game.mode === 'printer' ||
           game.mode === 'beach'
         )
           return;
@@ -5294,7 +5296,8 @@
   }
 
   // ---- INPUT HANDLING (Keyboard + Gamepad) ----
-  const fightEnd = 14.42; // 3.4s logo + 11.02s battle theme
+  const fightStart = 3.4;
+  const fightEnd = fightStart + OpeningDuel.duration;
 
   function startCharizardIntro(skip) {
     game.bootT = fightEnd;
@@ -5429,7 +5432,7 @@
       return;
     }
     if (code === 'KeyM') {
-      GameAudio.setMuted(!GameAudio.isMuted());
+      setSound(!GameAudio.isMuted());
       return;
     }
     if (game.fade || game.shutter) return;
@@ -5518,76 +5521,31 @@
     }
 
     if (game.mode === 'options') {
-      // 0:TEXT SPEED, 1:BATTLE SCENE, 2:SOUND, 3:GB FRAME, 4:DAY TINT, 5:ART, 6:SPRITES, 7:JUKEBOX, 8:BACK
-      const rows = Art.dev ? 9 : 7; // ART and SPRITES are only there in dev mode
-      const row = Art.dev || game.optIdx < 5 ? game.optIdx : game.optIdx + 2;
+      const rows = optionRows();
+      const row = rows[game.optIdx]; // undefined on DONE
+      const leave = () => { game.mode = game.optReturnMode || 'main_menu'; };
       if (code === 'ArrowUp' || code === 'KeyW') {
-        game.optIdx = (game.optIdx + rows - 1) % rows;
+        game.optIdx = (game.optIdx + rows.length) % (rows.length + 1);
         GameAudio.sfx('blip');
       } else if (code === 'ArrowDown' || code === 'KeyS') {
-        game.optIdx = (game.optIdx + 1) % rows;
+        game.optIdx = (game.optIdx + 1) % (rows.length + 1);
         GameAudio.sfx('blip');
       } else if (isB) {
         GameAudio.sfx('cancel');
-        game.mode = game.optReturnMode || 'main_menu';
-      } else if (
-        code === 'ArrowLeft' ||
-        code === 'KeyA' ||
-        code === 'ArrowRight' ||
-        code === 'KeyD' ||
-        isA
-      ) {
-        const dir = code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1;
-        if (row === 0) {
-          const sp = ['SLOW', 'NORMAL', 'FAST'];
-          options.textSpeed =
-            sp[(sp.indexOf(options.textSpeed) + dir + sp.length) % sp.length];
+        leave();
+      } else if (isA && !row) {
+        GameAudio.sfx('confirm');
+        leave();
+      } else if (isA && row.open) {
+        GameAudio.sfx('confirm');
+        row.open();
+      } else if (row && row.set) {
+        const left = code === 'ArrowLeft' || code === 'KeyA';
+        if (left || isA || code === 'ArrowRight' || code === 'KeyD') {
+          const n = row.choices.length;
+          row.set((row.at + (left ? n - 1 : 1)) % n);
           GameAudio.sfx('blip');
           saveOptions();
-        } else if (row === 1) {
-          options.battleAnim = !options.battleAnim;
-          GameAudio.sfx('blip');
-          saveOptions();
-        } else if (row === 2) {
-          options.muted = !options.muted;
-          GameAudio.setMuted(options.muted);
-          if (!options.muted) GameAudio.sfx('blip');
-          saveOptions();
-        } else if (row === 3) {
-          const fm = ['auto', 'on', 'off'];
-          options.frameMode =
-            fm[(fm.indexOf(options.frameMode) + dir + fm.length) % fm.length];
-          if (window.MobileFrame) window.MobileFrame.setMode(options.frameMode);
-          GameAudio.sfx('blip');
-          saveOptions();
-        } else if (row === 4) {
-          const dt = ['off', 'subtle', 'full'];
-          options.dayTint =
-            dt[
-              (dt.indexOf(options.dayTint || 'subtle') + dir + dt.length) %
-                dt.length
-            ];
-          GameAudio.sfx('blip');
-          saveOptions();
-        } else if (row === 5) {
-          const shows = Art.shows.map(([id]) => id);
-          Art.choose(
-            shows[
-              (shows.indexOf(Art.show) + dir + shows.length) % shows.length
-            ],
-          );
-          GameAudio.sfx('blip');
-        } else if (row === 6 && isA) {
-          GameAudio.sfx('confirm');
-          window.GameInput.clear();
-          Art.openBrowser();
-        } else if (row === 7 && isA) {
-          GameAudio.sfx('confirm');
-          game.jukeIdx = 0;
-          game.mode = 'jukebox';
-        } else if (row === 8 && isA) {
-          GameAudio.sfx('confirm');
-          game.mode = game.optReturnMode || 'main_menu';
         }
       }
       return;
@@ -5631,7 +5589,11 @@
         GameAudio.sfx('cancel');
         game.jukePlaying = null;
         GameAudio.stopMusic();
-        GameAudio.playMusic('red_title');
+        GameAudio.playMusic(
+          game.optReturnMode === 'menu'
+            ? resolveOverworldMusic(game.mapId, currentMap())
+            : 'red_title',
+        );
         game.mode = 'options';
       }
       return;
@@ -5665,30 +5627,6 @@
           'Welcome home, CHAMPION {PLAYER}!',
           'POST-GAME UNLOCKED: CERULEAN CAVE (MEWTWO) and POWER PLANT (ZAPDOS) await!',
         ]);
-      }
-      return;
-    }
-
-    if (game.mode === 'printer') {
-      const opts = ['POKéDEX DATA', 'PARTY DATA', 'BOX DATA', 'EXIT'];
-      if (code === 'ArrowUp' || code === 'KeyW') {
-        game.printerIdx = (game.printerIdx + opts.length - 1) % opts.length;
-        GameAudio.sfx('blip');
-      } else if (code === 'ArrowDown' || code === 'KeyS') {
-        game.printerIdx = (game.printerIdx + 1) % opts.length;
-        GameAudio.sfx('blip');
-      } else if (isB || (isA && game.printerIdx === opts.length - 1)) {
-        GameAudio.sfx('cancel');
-        game.mode = 'overworld';
-        const pm = GameMaps.MAPS[game.mapId];
-        GameAudio.playMusic(resolveOverworldMusic(game.mapId, pm));
-      } else if (isA) {
-        GameAudio.sfx('confirm');
-        game.printerMsg =
-          ['PRINTING POKéDEX DATA...', 'PRINTING PARTY DATA...', 'PRINTING BOX DATA...'][
-            game.printerIdx
-          ] + ' DONE!';
-        game.printerFlash = 1.5;
       }
       return;
     }
@@ -5998,7 +5936,7 @@
     'CARD',
     'SAVE',
     'AUDIO',
-    'PRINTER',
+    'OPTION',
     'CLOSE',
   ];
   function handleMenuKey(code, isA, isB) {
@@ -6020,7 +5958,7 @@
         const sel = MAIN_MENU[game.menuIdx];
         GameAudio.sfx('confirm');
         if (sel === 'CLOSE') game.mode = 'overworld';
-        else if (sel === 'AUDIO') GameAudio.setMuted(!GameAudio.isMuted());
+        else if (sel === 'AUDIO') setSound(!GameAudio.isMuted());
         else if (sel === 'SAVE') {
           const ok = saveGame();
           game.mode = 'overworld';
@@ -6040,12 +5978,10 @@
           openTownMap(canPlayerFly());
         } else if (sel === 'CARD') {
           game.menuSub = 'trainer_card';
-        } else if (sel === 'PRINTER') {
-          game.mode = 'printer';
-          game.printerIdx = 0;
-          game.printerMsg = '';
-          game.printerFlash = 0;
-          GameAudio.playMusic('printer_menu');
+        } else if (sel === 'OPTION') {
+          game.optIdx = 0;
+          game.optReturnMode = 'menu';
+          game.mode = 'options';
         }
       }
       return;
@@ -6364,7 +6300,6 @@
       updateBeach(dt);
       return;
     }
-    if (game.printerFlash > 0) game.printerFlash = Math.max(0, game.printerFlash - dt);
     if (game.titleLegendBurst > 0)
       game.titleLegendBurst = Math.max(0, game.titleLegendBurst - dt);
     if (game.mode === 'credits')
@@ -6448,58 +6383,12 @@
         if (game.bootT - fightEnd >= CharizardIntro.duration) finishBootIntro();
         return;
       }
+      const previous = game.bootT;
       game.bootT += dt;
-      if (game.bootT >= 3.4) startIntroMusic();
-      if (game.bootT >= 0.45 && !game.bootStarSfx) {
-        game.bootStarSfx = true;
-        GameAudio.sfx('star');
-      }
-      if (game.bootT >= 3.55 && !game.bootGhostSfx) {
-        game.bootGhostSfx = true;
-        GameAudio.sfx('ghost');
-      }
-      if (game.bootT >= 4.55 && !game.bootChargeSfx) {
-        game.bootChargeSfx = true;
-        GameAudio.sfx('psychic');
-      }
-      if (game.bootT >= 5.15 && !game.bootHopSfx) {
-        game.bootHopSfx = true;
-        GameAudio.sfx('jump');
-      }
-      if (game.bootT >= 6.35 && !game.bootWaveSfx) {
-        game.bootWaveSfx = true;
-        GameAudio.sfx('ghost');
-      }
-      if (game.bootT >= 7.95 && !game.bootMaxChargeSfx) {
-        game.bootMaxChargeSfx = true;
-        GameAudio.sfx('electric');
-      }
-      if (game.bootT >= 8.35 && !game.bootRumbleSfx) {
-        game.bootRumbleSfx = true;
-        GameAudio.sfx('quake');
-      }
-      if (game.bootT >= 8.72 && !game.bootClashSfx) {
-        game.bootClashSfx = true;
-        GameAudio.sfx('clash');
-        GameAudio.sfx('explosion');
-      }
-      if (game.bootT >= 9.4 && !game.bootAfterSfx) {
-        game.bootAfterSfx = true;
-        GameAudio.sfx('rock');
-      }
-      if (game.bootT >= 10.4 && !game.bootCharge2Sfx) {
-        game.bootCharge2Sfx = true;
-        GameAudio.sfx('beam');
-      }
-      if (game.bootT >= 12.0 && !game.bootClash2Sfx) {
-        game.bootClash2Sfx = true;
-        GameAudio.sfx('clash');
-        GameAudio.sfx('explosion');
-        GameAudio.sfx('quake');
-      }
-      if (game.bootT >= 12.75 && !game.bootAfter2Sfx) {
-        game.bootAfter2Sfx = true;
-        GameAudio.sfx('rock');
+      if (previous < 0.45 && game.bootT >= 0.45) GameAudio.sfx('star');
+      if (game.bootT >= fightStart) {
+        startIntroMusic();
+        OpeningDuel.playCues(previous - fightStart, game.bootT - fightStart);
       }
       if (game.bootT >= fightEnd) startCharizardIntro();
       return;
@@ -6512,9 +6401,11 @@
           : options.textSpeed === 'SLOW'
             ? 30
             : 65;
+      // Lyrics need a moment per word to land.
+      const pace = options.lyricText ? 0.5 : 1;
       game.dialogChars = Math.min(
         game.curDialog.length,
-        game.dialogChars + dt * cps,
+        game.dialogChars + dt * cps * pace,
       );
     }
 
@@ -6643,214 +6534,6 @@
     }
   }
 
-  // ---- EPIC INTRO CHARACTER ART ----
-  const introPathCache = new Map();
-  function introPath(d) {
-    let p = introPathCache.get(d);
-    if (!p) {
-      p = new Path2D(d);
-      introPathCache.set(d, p);
-    }
-    return p;
-  }
-  function introFill(d, fill, edge = null, lw = 2.4) {
-    const p = introPath(d);
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill(p);
-    }
-    if (edge) {
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = lw;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.stroke(p);
-    }
-  }
-  function introLine(d, col, lw = 1.4) {
-    ctx.strokeStyle = col;
-    ctx.lineWidth = lw;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.stroke(introPath(d));
-  }
-
-  function drawIntroGengar(time, power) {
-    const OUT = '#1a0f2e';
-    const gBody = ctx.createLinearGradient(24, 20, 80, 94);
-    gBody.addColorStop(0, '#b98df0');
-    gBody.addColorStop(0.42, '#8552c8');
-    gBody.addColorStop(0.78, '#5c2f9e');
-    gBody.addColorStop(1, '#35135f');
-    const gEar = ctx.createLinearGradient(20, 8, 58, 46);
-    gEar.addColorStop(0, '#a172e0');
-    gEar.addColorStop(1, '#562b96');
-
-    // Back spines
-    introFill('M36 27 L39 9 L46 25 Z', '#6a3aae', OUT, 2.2);
-    introFill('M44 25 L50 5 L56 24 Z', '#7a48be', OUT, 2.2);
-    introFill('M54 25 L62 11 L65 28 Z', '#6a3aae', OUT, 2.2);
-
-    // Ears
-    introFill('M31 44 L10 7 L47 27 Z', gEar, OUT, 2.8);
-    introFill('M31 36 L20 16 L39 27 Z', '#35145f', null);
-    introLine('M31 36 L20 16 L39 27 Z', 'rgba(201,166,242,0.35)', 1.2);
-    introFill('M69 44 L90 7 L53 27 Z', gEar, OUT, 2.8);
-    introFill('M69 36 L80 16 L61 27 Z', '#35145f', null);
-    introLine('M69 36 L80 16 L61 27 Z', 'rgba(201,166,242,0.35)', 1.2);
-
-    // Torso
-    introFill('M50 23 C73 23 89 39 89 61 C89 80 73 93 50 93 C27 93 11 80 11 61 C11 39 27 23 50 23 Z', gBody, OUT, 3.2);
-    // Torso shading + highlights
-    introFill('M14 67 C23 83 76 88 86 63 C83 83 69 93 50 93 C31 93 17 84 14 67 Z', 'rgba(35,12,69,0.55)', null);
-    introFill('M27 35 C36 26 59 23 73 33 C58 29 41 31 30 43 Z', 'rgba(215,187,250,0.5)', null);
-    introFill('M17 57 C17 43 28 32 40 28 C29 35 22 46 22 60 Z', 'rgba(126,78,198,0.6)', null);
-
-    // Left arm + claws
-    introFill('M27 53 C17 53 7 59 3 67 C7 75 18 77 26 71 C31 66 32 59 27 53 Z', '#7443b7', OUT, 2.6);
-    introFill('M22 57 C14 58 8 62 5 67 C11 64 18 61 24 60 Z', 'rgba(201,166,242,0.45)', null);
-    introFill('M8 64 L0 60 L6 70 Z', '#fff2c8', OUT, 1.6);
-    introFill('M6 70 L0 72 L8 76 Z', '#fff2c8', OUT, 1.6);
-    introFill('M12 74 L7 81 L17 78 Z', '#fff2c8', OUT, 1.6);
-
-    // Right arm raised + claws
-    introFill('M73 52 C82 47 92 42 97 47 C100 55 93 64 82 67 C75 67 71 62 73 52 Z', '#7c49c0', OUT, 2.6);
-    introFill('M78 52 C85 49 91 47 95 49 C90 50 84 53 79 57 Z', 'rgba(215,187,250,0.45)', null);
-    introFill('M93 45 L100 38 L96 51 Z', '#fff2c8', OUT, 1.6);
-    introFill('M96 51 L100 55 L92 58 Z', '#fff2c8', OUT, 1.6);
-    introFill('M89 58 L96 65 L85 63 Z', '#fff2c8', OUT, 1.6);
-
-    // Feet
-    introFill('M19 82 C15 87 19 95 30 95 C39 95 43 90 41 84 C35 80 26 80 19 82 Z', '#6536a6', OUT, 2.6);
-    introFill('M81 82 C85 87 81 95 70 95 C61 95 57 90 59 84 C65 80 74 80 81 82 Z', '#6536a6', OUT, 2.6);
-    introFill('M20 90 L13 94 L22 96 Z', '#fff2c8', OUT, 1.5);
-    introFill('M27 92 L25 100 L33 95 Z', '#fff2c8', OUT, 1.5);
-    introFill('M80 90 L87 94 L78 96 Z', '#fff2c8', OUT, 1.5);
-    introFill('M73 92 L75 100 L67 95 Z', '#fff2c8', OUT, 1.5);
-
-    // Eye glow
-    const eyeGlow = 0.55 + 0.45 * Math.sin(time * 8);
-    const eg = ctx.createRadialGradient(50, 50, 4, 50, 50, 42);
-    eg.addColorStop(0, 'rgba(255,70,110,' + (0.2 * eyeGlow + power * 0.2).toFixed(2) + ')');
-    eg.addColorStop(1, 'rgba(255,70,110,0)');
-    ctx.fillStyle = eg;
-    ctx.fillRect(8, 10, 84, 84);
-
-    // Eyes
-    introFill('M21 43 L43 47 L35 56 L23 52 Z', '#ff365f', OUT, 2.2);
-    introFill('M79 43 L57 47 L65 56 L77 52 Z', '#ff365f', OUT, 2.2);
-    introFill('M25 46 L36 48 L31 53 Z', '#ff93aa', null);
-    introFill('M75 46 L64 48 L69 53 Z', '#ff93aa', null);
-    introFill('M28 47 L33 48 L31 50 Z', '#ffffff', null);
-    introFill('M72 47 L67 48 L69 50 Z', '#ffffff', null);
-    // Angry brows
-    introFill('M18 40 L45 45 L43 49 L20 45 Z', '#2a124f', OUT, 1.4);
-    introFill('M82 40 L55 45 L57 49 L80 45 Z', '#2a124f', OUT, 1.4);
-
-    // Mouth + massive toothy grin
-    introFill('M17 60 C30 68 41 66 50 66 C59 66 70 68 83 60 C79 78 65 87 50 87 C35 87 21 78 17 60 Z', '#2a0c3d', OUT, 2.4);
-    introFill('M21 62 C33 69 43 68 50 68 C57 68 67 69 79 62 C76 76 64 83 50 83 C36 83 24 76 21 62 Z', '#fff8ef', OUT, 2.0);
-    introFill('M25 73 C35 80 43 82 50 82 C57 82 65 80 75 73 C68 85 32 85 25 73 Z', 'rgba(186,164,214,0.75)', null);
-    for (const tx of [29, 36, 43, 50, 57, 64, 71]) {
-      const ty0 = tx < 34 || tx > 66 ? 68 : 66;
-      introLine('M' + tx + ' ' + ty0 + ' L' + (tx + (tx < 50 ? 1 : -1)) + ' 78', '#1a0f2e', 1.5);
-    }
-    introLine('M23 63 C34 69 43 68 50 68 C57 68 66 69 77 63', 'rgba(255,255,255,0.8)', 1.2);
-  }
-
-  function drawIntroNidorino(time, power) {
-    const OUT = '#1c0f30';
-    const nBody = ctx.createLinearGradient(24, 34, 72, 86);
-    nBody.addColorStop(0, '#c98cf0');
-    nBody.addColorStop(0.45, '#9d59c8');
-    nBody.addColorStop(0.8, '#73389e');
-    nBody.addColorStop(1, '#4a1d70');
-    const nHead = ctx.createLinearGradient(54, 28, 86, 58);
-    nHead.addColorStop(0, '#d09af2');
-    nHead.addColorStop(0.55, '#a561ce');
-    nHead.addColorStop(1, '#6d3298');
-
-    // Tail + back spines
-    introFill('M24 54 L10 46 L27 48 Z', '#8a4bb8', OUT, 2.2);
-    introFill('M28 47 L24 30 L38 43 Z', '#a866d2', OUT, 2.2);
-    introFill('M38 42 L43 22 L50 39 Z', '#b774e0', OUT, 2.2);
-    introFill('M48 40 L57 23 L60 42 Z', '#a866d2', OUT, 2.2);
-    introFill('M59 44 L68 30 L69 47 Z', '#9554c2', OUT, 2.2);
-    introFill('M30 35 L27 27 L34 39 Z', 'rgba(255,214,255,0.35)', null);
-
-    // Far legs
-    introFill('M36 68 C39 72 40 80 39 88 C43 90 48 88 48 84 L46 68 Z', '#542380', OUT, 2.2);
-    introFill('M41 84 L40 92 L46 88 Z', '#fff2c8', OUT, 1.5);
-    introFill('M71 60 C76 62 79 70 78 82 C82 84 86 81 86 77 L82 60 Z', '#5c2888', OUT, 2.2);
-    introFill('M80 78 L80 87 L86 82 Z', '#fff2c8', OUT, 1.5);
-
-    // Hind leg + foot
-    introFill('M18 58 C10 62 10 74 16 82 C20 88 32 88 35 82 C38 74 34 62 28 58 Z', '#7f44ad', OUT, 2.6);
-    introFill('M16 68 C13 72 14 78 17 82 C21 75 23 70 25 66 Z', 'rgba(211,161,240,0.4)', null);
-    introFill('M17 82 L12 91 L22 87 Z', '#fff2c8', OUT, 1.5);
-    introFill('M23 85 L23 94 L30 88 Z', '#fff2c8', OUT, 1.5);
-    introFill('M29 84 L34 92 L35 84 Z', '#fff2c8', OUT, 1.5);
-
-    // Body
-    introFill('M22 58 C21 44 36 37 55 39 C68 41 75 49 75 60 C75 73 62 82 45 82 C29 82 20 72 22 58 Z', nBody, OUT, 3.0);
-    introFill('M24 67 C31 78 61 81 73 63 C69 78 58 84 45 84 C33 84 24 76 24 67 Z', 'rgba(40,13,69,0.5)', null);
-    introFill('M30 49 C38 42 55 41 64 46 C53 44 39 47 32 55 Z', 'rgba(241,213,255,0.5)', null);
-    introFill('M30 68 C38 77 55 78 65 67 C58 74 42 76 30 68 Z', 'rgba(238,206,255,0.35)', null);
-
-    // Near front leg + big claws
-    introFill('M57 61 C64 57 72 62 72 71 L72 84 C72 91 61 91 59 84 L55 68 Z', '#8d50bb', OUT, 2.8);
-    introFill('M59 64 C63 62 67 63 68 67 C65 66 62 66 59 68 Z', 'rgba(231,196,250,0.45)', null);
-    introFill('M57 83 L53 93 L62 88 Z', '#fff2c8', OUT, 1.7);
-    introFill('M63 86 L63 97 L70 88 Z', '#fff2c8', OUT, 1.7);
-    introFill('M69 83 L76 92 L73 84 Z', '#fff2c8', OUT, 1.7);
-
-    // Ears
-    introFill('M60 35 C52 26 45 12 49 5 C57 5 67 18 69 31 Z', '#a25fce', OUT, 2.6);
-    introFill('M61 31 C56 23 51 13 53 10 C58 12 64 21 65 29 Z', '#3b165c', null);
-    introFill('M67 34 C64 20 66 8 72 3 C78 9 79 22 74 34 Z', '#8c4cb8', OUT, 2.6);
-    introFill('M69 31 C68 21 69 12 72 9 C75 13 75 23 72 31 Z', '#341252', null);
-
-    // Head
-    introFill('M54 44 C56 33 67 28 78 32 C84 34 88 38 92 44 C96 48 96 54 90 57 C84 59 74 59 68 59 C60 59 53 52 54 44 Z', nHead, OUT, 3.0);
-    introFill('M73 36 C81 36 88 41 91 47 C84 42 77 40 69 42 Z', 'rgba(243,218,255,0.55)', null);
-    introFill('M62 52 C70 58 84 59 92 53 C87 61 68 62 62 52 Z', 'rgba(48,15,78,0.55)', null);
-
-    // Horn
-    introFill('M73 31 C80 20 87 10 96 4 C92 17 88 27 83 35 Z', '#fff2c8', OUT, 2.6);
-    introFill('M76 31 C82 23 87 15 92 9 C88 19 84 27 80 34 Z', '#d9b37a', null);
-    introLine('M78 28 C83 21 88 14 92 9', 'rgba(255,255,255,0.8)', 1.3);
-
-    // Eyes + angry brow
-    introFill('M67 39 L81 42 L75 48 L68 46 Z', '#ff3559', OUT, 2.0);
-    introFill('M73 42 L78 43 L75 46 Z', '#ff9db0', null);
-    introFill('M72 42 L76 43 L74 45 Z', '#ffffff', null);
-    introFill('M53 41 L64 42 L61 47 L55 46 Z', '#e22c50', OUT, 1.8);
-    introFill('M65 36 L84 40 L82 43 L66 40 Z', '#2a124f', OUT, 1.4);
-    introFill('M51 39 L64 40 L63 42 L52 42 Z', '#2a124f', OUT, 1.2);
-
-    // Snarl, tongue, fangs
-    introFill('M75 52 C82 54 90 54 95 51 C92 58 85 61 78 59 Z', '#3a0c22', OUT, 2.0);
-    introFill('M82 55 C86 56 90 54 92 53 C91 57 87 59 83 58 Z', '#e85a7a', null);
-    introFill('M78 52 L80 60 L84 54 Z', '#fff8ef', OUT, 1.4);
-    introFill('M87 53 L89 61 L93 53 Z', '#fff8ef', OUT, 1.4);
-    // Nostril + cheek line
-    introFill('M92 46 C94 46 95 47 95 48 C93 49 91 49 90 48 Z', '#3a1458', null);
-    introLine('M70 47 C74 49 77 51 78 54', 'rgba(40,13,69,0.55)', 1.2);
-
-    // Subtle horn / eye charge glow
-    const ng = ctx.createRadialGradient(86, 20, 2, 86, 20, 30);
-    ng.addColorStop(0, 'rgba(255,220,140,' + (0.12 + power * 0.35).toFixed(2) + ')');
-    ng.addColorStop(1, 'rgba(255,220,140,0)');
-    ctx.fillStyle = ng;
-    ctx.fillRect(54, -12, 64, 64);
-    const egl = 0.5 + 0.5 * Math.sin(time * 7 + 1);
-    const neg = ctx.createRadialGradient(73, 43, 1, 73, 43, 16);
-    neg.addColorStop(0, 'rgba(255,70,90,' + (0.25 + egl * 0.25).toFixed(2) + ')');
-    neg.addColorStop(1, 'rgba(255,70,90,0)');
-    ctx.fillStyle = neg;
-    ctx.fillRect(54, 24, 40, 40);
-  }
-
   // ---- RENDERERS ----
   function drawBootIntro() {
     const t = game.bootT;
@@ -6859,7 +6542,7 @@
       return;
     }
     // Phase 1 (0.0 - 3.4s): Game Freak–style Shooting Star & Studio Crest
-    if (t < 3.4) {
+    if (t < fightStart) {
       ctx.fillStyle = '#0a0d1c';
       ctx.fillRect(0, 0, 320, 240);
       // Twinkling starfield
@@ -6937,511 +6620,7 @@
       return;
     }
 
-    // Phase 2 (3.4 - 14.2s): EPIC two-round Gengar vs Nidorino Showdown!
-    const bt = t - 3.4; // 0 .. 10.8s
-    const cl = (v) => Math.max(0, Math.min(1, v));
-    const ez = (v) => {
-      const x = cl(v);
-      return x * x * (3 - 2 * x);
-    };
-    const frac = (a, b, c) => cl((a - b) / (c - b));
-    const rnd = (i) => {
-      const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-      return x - Math.floor(x);
-    };
-    const frame = Math.floor(bt * 48);
-
-    // Extended two-round duel beats
-    const landT = 0.85;
-    const waveT = 2.95;
-    const waveEnd = 4.25;
-    const chargeT1 = 4.45;
-    const lungeT1 = 5.0;
-    const clashT1 = 5.35;
-    const knockT1 = 6.0;
-    const recover1End = 6.8;
-    const chargeT2 = 6.9;
-    const lungeT2 = 8.3;
-    const clashT2 = 8.65;
-    const knockT2 = 9.35;
-    const recover2End = 10.45;
-    const fadeT = 10.35;
-    const DUEL_DUR = 11.02;
-
-    const slide = 1 - Math.pow(1 - cl(bt / landT), 3);
-    let gx = -126 + slide * 140; // settles at 14
-    let gy = 80;
-    let nx = 338 - slide * 144; // settles at 194
-    let ny = 81;
-    const SPR = 112;
-
-    // Idle bobbing
-    gy += Math.round(Math.sin(bt * 4.2) * 2);
-    ny += Math.round(Math.sin(bt * 4.6 + 1.2) * 2);
-
-    // Power levels (two charge cycles)
-    let charge = ez(frac(bt, 1.15, 2.3));
-    if (bt >= knockT1 && bt < chargeT2) {
-      const dip =
-        frac(bt, knockT1, knockT1 + 0.5) *
-        (1 - frac(bt, chargeT2 - 0.75, chargeT2));
-      charge = Math.max(0.18, 1 - 0.78 * dip);
-    }
-    if (bt >= knockT2) {
-      charge = Math.max(0.2, 1 - frac(bt, knockT2, knockT2 + 0.65) * 0.75);
-    }
-    const maxCharge = Math.max(
-      ez(frac(bt, chargeT1, lungeT1)) * (1 - frac(bt, clashT1, clashT1 + 0.25)),
-      ez(frac(bt, chargeT2, lungeT2)) * (1 - frac(bt, clashT2, clashT2 + 0.35)),
-    );
-
-    // Nidorino double hop (1.75 - 2.95s)
-    if (bt >= 1.75 && bt < 2.3) {
-      ny -= Math.round(Math.sin(((bt - 1.75) / 0.55) * Math.PI) * 21);
-    } else if (bt >= 2.4 && bt < 2.95) {
-      ny -= Math.round(Math.sin(((bt - 2.4) / 0.55) * Math.PI) * 18);
-    }
-
-    // Gengar menacing hover during its shadow wave
-    if (bt >= waveT && bt < waveEnd) {
-      gy -= Math.round(Math.sin((bt - waveT) * 16) * 3);
-    }
-
-    // Round 1: wind-up, lunge, clash, knockback
-    if (bt >= chargeT1 && bt < lungeT1) {
-      const wp = ez(frac(bt, chargeT1, lungeT1));
-      gx -= Math.round(wp * 12);
-      nx += Math.round(wp * 12);
-    } else if (bt >= lungeT1 && bt < clashT1) {
-      const lp = ez(frac(bt, lungeT1, clashT1));
-      gx += Math.round(lp * 48);
-      nx -= Math.round(lp * 48);
-      ny -= Math.round(Math.sin(lp * Math.PI) * 9);
-    } else if (bt >= clashT1 && bt < knockT1) {
-      const hp = frac(bt, clashT1, knockT1);
-      gx += 48 + Math.round(Math.sin(bt * 70) * 1.5);
-      nx -= 48 - Math.round(Math.sin(bt * 70) * 1.5);
-      ny -= Math.round(Math.sin(hp * Math.PI) * 4);
-    } else if (bt >= knockT1 && bt < recover1End) {
-      const rp = ez(frac(bt, knockT1, recover1End));
-      const recoil = Math.sin(rp * Math.PI) * 9;
-      gx += Math.round(48 * (1 - rp) - recoil);
-      nx -= Math.round(48 * (1 - rp) - recoil);
-    } else if (bt >= chargeT2 && bt < lungeT2) {
-      // Round 2: bigger wind-up, both rise off the ground
-      const wp = ez(frac(bt, chargeT2, lungeT2));
-      gx -= Math.round(wp * 14);
-      nx += Math.round(wp * 14);
-      gy -= Math.round(wp * 6);
-    } else if (bt >= lungeT2 && bt < clashT2) {
-      const lp = ez(frac(bt, lungeT2, clashT2));
-      gx += Math.round(lp * 52);
-      nx -= Math.round(lp * 52);
-      ny -= Math.round(Math.sin(lp * Math.PI) * 14);
-      gy -= Math.round(Math.sin(lp * Math.PI) * 8);
-    } else if (bt >= clashT2 && bt < knockT2) {
-      const hp = frac(bt, clashT2, knockT2);
-      gx += 52 + Math.round(Math.sin(bt * 78) * 1.8);
-      nx -= 52 - Math.round(Math.sin(bt * 78) * 1.8);
-      ny -= Math.round(Math.sin(hp * Math.PI) * 5);
-      gy -= 2;
-    } else if (bt >= knockT2 && bt < recover2End) {
-      const rp = ez(frac(bt, knockT2, recover2End));
-      const recoil = Math.sin(rp * Math.PI) * 11;
-      gx += Math.round(52 * (1 - rp) - recoil);
-      nx -= Math.round(52 * (1 - rp) - recoil);
-    }
-
-    // Screen shake driving the whole world
-    const landShake = bt >= landT && bt < landT + 0.32 ? 1 - (bt - landT) / 0.32 : 0;
-    const clashShake1 = frac(bt, clashT1, clashT1 + 0.05) * (1 - frac(bt, clashT1 + 0.05, clashT1 + 0.62));
-    const clashShake2 = frac(bt, clashT2, clashT2 + 0.05) * (1 - frac(bt, clashT2 + 0.05, clashT2 + 0.88)) * 1.35;
-    const knockShake1 = frac(bt, knockT1, knockT1 + 0.08) * (1 - frac(bt, knockT1 + 0.08, knockT1 + 0.45));
-    const knockShake2 = frac(bt, knockT2, knockT2 + 0.08) * (1 - frac(bt, knockT2 + 0.08, knockT2 + 0.5)) * 1.2;
-    const rumble = (charge * 0.45 + maxCharge * 1.8) * (1 - frac(bt, knockT2, knockT2 + 0.4));
-    let shakeX = 0;
-    let shakeY = 0;
-    const shakeAmt = landShake * 4 + rumble + clashShake1 * 11 + clashShake2 * 14 + knockShake1 * 5 + knockShake2 * 6;
-    if (shakeAmt > 0.08) {
-      shakeX = Math.round(Math.sin(bt * 97 + frame * 0.7) * shakeAmt * 0.85);
-      shakeY = Math.round(Math.cos(bt * 83 + frame * 0.9) * shakeAmt * 0.65);
-    }
-
-    const drawBolt = (x0, y0, x1, y1, seed, col, w) => {
-      const steps = 9;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      for (let i = 1; i < steps; i++) {
-        const k = i / steps;
-        const bend = Math.sin(k * Math.PI);
-        const jx = (rnd(seed + i * 13 + frame) - 0.5) * 26 * bend;
-        const jy = (rnd(seed + i * 29 + frame) - 0.5) * 16 * bend;
-        ctx.lineTo(x0 + (x1 - x0) * k + jx, y0 + (y1 - y0) * k + jy);
-      }
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    };
-
-    ctx.save();
-    ctx.translate(shakeX, shakeY);
-
-    // Original-style dark arena backdrop with moving speed lines
-    ctx.fillStyle = '#161229';
-    ctx.fillRect(-20, 34, 360, 212);
-    // Subtle depth bands
-    ctx.fillStyle = '#1b1533';
-    ctx.fillRect(-20, 34, 360, 46);
-    ctx.fillStyle = '#1f1839';
-    ctx.fillRect(-20, 136, 360, 32);
-    // Original horizontal speed lines
-    ctx.fillStyle = '#261f47';
-    for (let i = 0; i < 16; i++) {
-      const ly = 42 + i * 10;
-      const lx = Math.floor((bt * (160 + (i % 3) * 60) + i * 43) % 380) - 40;
-      ctx.fillRect(lx, ly, 48 + (i % 4) * 20, 2);
-    }
-    // Battle ground strip
-    ctx.fillStyle = '#2d254f';
-    ctx.fillRect(-20, 166, 360, 44);
-    ctx.fillStyle = '#483a7a';
-    ctx.fillRect(-20, 166, 360, 3);
-    // Floor perspective seams
-    ctx.fillStyle = 'rgba(92,72,158,0.28)';
-    for (let fx = 0; fx < 360; fx += 40) {
-      ctx.fillRect(fx - 20, 170, 1, 40);
-    }
-    // Distant horizon glow (subtle)
-    const horizon = ctx.createLinearGradient(0, 130, 0, 172);
-    horizon.addColorStop(0, 'rgba(92,52,150,0)');
-    horizon.addColorStop(1, 'rgba(128,72,190,0.18)');
-    ctx.fillStyle = horizon;
-    ctx.fillRect(-20, 130, 360, 42);
-
-    // Ground cracks spreading from both clashes
-    const crack1 = frac(bt, clashT1 + 0.03, clashT1 + 0.5);
-    const crack2 = frac(bt, clashT2 + 0.03, clashT2 + 0.55);
-    const crack = Math.max(crack1, crack2);
-    if (crack > 0) {
-      const crackGlow = 0.55 + 0.45 * Math.sin(bt * 30);
-      ctx.save();
-      for (let i = 0; i < 11; i++) {
-        const ang = (i / 11) * Math.PI * 2 + 0.25;
-        const len = (30 + rnd(i * 9.1 + 2) * 78) * ez(crack) * (1 + crack2 * 0.35);
-        let px = 160;
-        let py = 186;
-        ctx.strokeStyle = i % 2 ? '#ff8a3c' : '#c06bff';
-        ctx.globalAlpha = 0.35 + 0.45 * crackGlow;
-        ctx.lineWidth = i % 2 ? 2 : 1;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        for (let k = 1; k <= 4; k++) {
-          const kk = k / 4;
-          px = 160 + Math.cos(ang) * len * kk + (rnd(i * 17 + k) - 0.5) * 16;
-          py = 186 + Math.sin(ang) * len * kk * 0.38 + (rnd(i * 31 + k) - 0.5) * 3;
-          ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // Charging ground sigils
-    if (charge > 0.01) {
-      for (let side = 0; side < 2; side++) {
-        const cx = side ? nx + SPR / 2 : gx + SPR / 2;
-        const base = side ? 'rgba(255,92,60,' : 'rgba(154,72,255,';
-        ctx.save();
-        ctx.strokeStyle = base + (0.35 + 0.4 * Math.sin(bt * 8 + side)).toFixed(2) + ')';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(cx, 187, 36 + charge * 13 + Math.sin(bt * 7 + side) * 3, 9 + charge * 3, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // Gengar shadow wave tendrils
-    const wave = frac(bt, waveT, waveEnd);
-    if (wave > 0 && wave < 1) {
-      const reach = Math.sin(wave * Math.PI) * 104;
-      for (let i = 0; i < 8; i++) {
-        const wy = 186 + Math.sin(i * 1.7 + bt * 6) * 7;
-        const wx = gx + SPR / 2 - 6 + i * 4 + reach * (0.4 + i * 0.13);
-        ctx.fillStyle = i % 2 ? 'rgba(168,72,255,0.55)' : 'rgba(64,20,132,0.7)';
-        ctx.fillRect(Math.round(wx), Math.round(wy - 3), 12 + i * 3, 5);
-      }
-    }
-
-    // Aura glow behind battlers
-    if (charge > 0.01) {
-      const ga = ctx.createRadialGradient(gx + SPR / 2, gy + SPR / 2, 2, gx + SPR / 2, gy + SPR / 2, 78);
-      ga.addColorStop(0, 'rgba(160,74,255,' + (0.24 + 0.24 * charge).toFixed(2) + ')');
-      ga.addColorStop(1, 'rgba(160,74,255,0)');
-      ctx.fillStyle = ga;
-      ctx.fillRect(gx - 36, gy - 40, 164, 164);
-      const na = ctx.createRadialGradient(nx + SPR / 2, ny + SPR / 2, 2, nx + SPR / 2, ny + SPR / 2, 78);
-      na.addColorStop(0, 'rgba(255,106,58,' + (0.22 + 0.24 * charge).toFixed(2) + ')');
-      na.addColorStop(1, 'rgba(255,106,58,0)');
-      ctx.fillStyle = na;
-      ctx.fillRect(nx - 36, ny - 40, 164, 164);
-    }
-
-    // Rising aura embers
-    if (charge > 0.04) {
-      ctx.save();
-      for (let i = 0; i < 30; i++) {
-        const side = i % 2;
-        const cx = side ? nx + SPR / 2 : gx + SPR / 2;
-        const phase = (bt * (0.85 + (i % 5) * 0.26) + rnd(i * 7.3) * 2) % 1;
-        const ang = rnd(i * 11.1) * Math.PI * 2;
-        const rad = (10 + phase * 48) * (0.6 + charge * 0.6);
-        const ax = cx + Math.cos(ang + bt * 1.5) * rad;
-        const ay = 184 - phase * (46 + (i % 4) * 8);
-        ctx.fillStyle = side ? (i % 3 ? '#ff7b3c' : '#ffd86b') : i % 3 ? '#a64dff' : '#e6b3ff';
-        ctx.globalAlpha = (1 - phase) * charge * 0.85;
-        ctx.fillRect(Math.round(ax), Math.round(ay), 2 + (i % 3), 2);
-      }
-      ctx.restore();
-    }
-
-    // Ground shadows
-    ctx.fillStyle = 'rgba(6,4,16,0.62)';
-    ctx.beginPath();
-    ctx.ellipse(gx + SPR / 2, 188, 44, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(nx + SPR / 2, 188, 46, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const drawGengarAt = (ox, oy, alpha) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(ox, oy);
-      ctx.scale(SPR / 100, SPR / 100);
-      drawIntroGengar(bt, charge);
-      ctx.restore();
-    };
-    const drawNidorinoAt = (ox, oy, alpha) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(ox + SPR, oy);
-      ctx.scale(-SPR / 100, SPR / 100);
-      drawIntroNidorino(bt, charge);
-      ctx.restore();
-    };
-
-    // Afterimage trails during both lunges
-    const trail = Math.max(
-      frac(bt, lungeT1 - 0.05, lungeT1 + 0.1) * (1 - frac(bt, clashT1, clashT1 + 0.4)),
-      frac(bt, lungeT2 - 0.05, lungeT2 + 0.1) * (1 - frac(bt, clashT2, clashT2 + 0.5)),
-    );
-    if (trail > 0.05) {
-      for (let k = 2; k >= 1; k--) {
-        drawGengarAt(gx - k * 16 * trail, gy, trail * 0.28);
-        drawNidorinoAt(nx + k * 16 * trail, ny, trail * 0.28);
-      }
-    }
-
-    // Gengar (left, facing right)
-    drawGengarAt(gx, gy, 1);
-
-    // Nidorino (right, flipped horizontally)
-    drawNidorinoAt(nx, ny, 1);
-
-    // Gengar's charged Shadow Ball (both rounds)
-    const orb1 = ez(frac(bt, 3.95, clashT1 - 0.02)) * (1 - frac(bt, clashT1, clashT1 + 0.22));
-    const orb2 = ez(frac(bt, 7.35, clashT2 - 0.02)) * (1 - frac(bt, clashT2, clashT2 + 0.28));
-    const chargeOrb = Math.max(orb1, orb2);
-    if (chargeOrb > 0.01) {
-      const ox = gx + SPR - 6;
-      const oy = gy + 56 + Math.sin(bt * 10) * 3;
-      const orbG = ctx.createRadialGradient(ox, oy, 1, ox, oy, 34 * chargeOrb + 6);
-      orbG.addColorStop(0, 'rgba(255,255,255,0.95)');
-      orbG.addColorStop(0.25, 'rgba(196,120,255,0.9)');
-      orbG.addColorStop(0.65, 'rgba(88,24,170,0.65)');
-      orbG.addColorStop(1, 'rgba(40,8,90,0)');
-      ctx.fillStyle = orbG;
-      ctx.fillRect(ox - 44 * chargeOrb - 6, oy - 44 * chargeOrb - 6, 88 * chargeOrb + 12, 88 * chargeOrb + 12);
-      ctx.fillStyle = '#12061f';
-      ctx.beginPath();
-      ctx.arc(ox, oy, 12 * chargeOrb + 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(226,178,255,' + (0.55 + 0.4 * Math.sin(bt * 22)).toFixed(2) + ')';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ox, oy, 16 * chargeOrb + 3, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 7; i++) {
-        const a = bt * (5 + i * 0.7) + (i / 7) * Math.PI * 2;
-        const rr = 20 * chargeOrb + 4 + Math.sin(bt * 16 + i) * 3;
-        ctx.fillStyle = i % 2 ? '#f2d4ff' : '#b56bff';
-        ctx.fillRect(Math.round(ox + Math.cos(a) * rr), Math.round(oy + Math.sin(a) * rr), 2, 2);
-      }
-    }
-
-    // Nidorino's charged horn (both rounds)
-    const horn1 = ez(frac(bt, 4.0, clashT1 - 0.02)) * (1 - frac(bt, clashT1, clashT1 + 0.2));
-    const horn2 = ez(frac(bt, 7.4, clashT2 - 0.02)) * (1 - frac(bt, clashT2, clashT2 + 0.25));
-    const hornP = Math.max(horn1, horn2);
-    if (hornP > 0.01) {
-      const hx = nx + 18;
-      const hy = ny + 23;
-      const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, 26 * hornP + 6);
-      hg.addColorStop(0, 'rgba(255,255,255,0.95)');
-      hg.addColorStop(0.35, 'rgba(255,180,72,0.8)');
-      hg.addColorStop(1, 'rgba(255,92,40,0)');
-      ctx.fillStyle = hg;
-      ctx.fillRect(hx - 30 * hornP - 6, hy - 30 * hornP - 6, 60 * hornP + 12, 60 * hornP + 12);
-      if (hornP > 0.45) {
-        ctx.save();
-        ctx.globalAlpha = (hornP - 0.45) / 0.55;
-        drawBolt(hx, hy - 22, hx + 18, hy + 6, 7 + (frame % 4), '#fff2b8', 1.5);
-        drawBolt(hx, hy - 22, hx - 20, hy - 4, 13 + (frame % 3), '#ffd06a', 1.5);
-        ctx.restore();
-      }
-    }
-
-    // --- Mega Clash Impacts (both rounds) ---
-    for (const [ctBase, power] of [[clashT1, 1], [clashT2, 1.4]]) {
-      if (bt < ctBase) continue;
-      const ct = bt - ctBase;
-      const lifeMax = 0.9 * (0.85 + power * 0.3);
-      if (ct > lifeMax + 0.45) continue;
-      // Shockwave rings
-      const ringCount = power > 1 ? 5 : 4;
-      for (let r = 0; r < ringCount; r++) {
-        const rt = ct - r * 0.055;
-        if (rt <= 0) continue;
-        const rad = rt * (150 + r * 26) * Math.min(1.45, power);
-        if (rad > 310) continue;
-        ctx.save();
-        ctx.strokeStyle = ['#ffffff', '#ff5c9c', '#b56bff', '#ffd66b', '#9ff4ff'][r];
-        ctx.globalAlpha = Math.max(0, 1 - rad / 300) * 0.9;
-        ctx.lineWidth = Math.max(1, (7 - r * 1.2 - rt * 10) * Math.min(1.4, power));
-        ctx.beginPath();
-        ctx.arc(160, 132, rad, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-      // Starburst
-      const burst = ez(cl(ct / 0.16)) * (1 - cl((ct - 0.3) / (0.55 + (power - 1) * 0.4)));
-      if (burst > 0.01) {
-        ctx.save();
-        ctx.translate(160, 132);
-        ctx.rotate(ct * 2.2);
-        for (let layer = 0; layer < 2; layer++) {
-          const spikes = layer === 0 ? 16 : 10;
-          const r0 = (layer === 0 ? 64 : 40) * burst * power;
-          const r1 = (layer === 0 ? 154 : 96) * burst * Math.min(1.35, power);
-          ctx.fillStyle = layer === 0 ? '#a842ff' : '#fff7c2';
-          for (let i = 0; i < spikes; i++) {
-            const a = (i / spikes) * Math.PI * 2;
-            const a2 = a + 0.11;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
-            ctx.lineTo(Math.cos(a2) * r1, Math.sin(a2) * r1);
-            ctx.lineTo(Math.cos(a2 + 0.17) * r0 * 0.45, Math.sin(a2 + 0.17) * r0 * 0.45);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(0, 0, (14 * burst + 4) * Math.min(1.3, power), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ff72a8';
-        ctx.beginPath();
-        ctx.arc(0, 0, (8 * burst + 2) * Math.min(1.3, power), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      // Cross slash beams
-      const slashP = ez(cl(ct / 0.14)) * (1 - cl((ct - 0.2) / (0.36 + (power - 1) * 0.3)));
-      if (slashP > 0.01) {
-        const reachX = 190 * slashP * Math.min(1.25, power);
-        const reachY = 126 * slashP * Math.min(1.25, power);
-        ctx.save();
-        ctx.globalAlpha = slashP * 0.5;
-        ctx.strokeStyle = '#ff5c9c';
-        ctx.lineWidth = 12 * Math.min(1.3, power);
-        ctx.beginPath();
-        ctx.moveTo(160 - reachX, 132 + reachY);
-        ctx.lineTo(160 + reachX, 132 - reachY);
-        ctx.stroke();
-        ctx.globalAlpha = slashP;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 6 * Math.min(1.3, power);
-        ctx.beginPath();
-        ctx.moveTo(160 - reachX, 132 - reachY);
-        ctx.lineTo(160 + reachX, 132 + reachY);
-        ctx.stroke();
-        ctx.restore();
-      }
-      // Impact lightning
-      const lightDur = 0.44 + (power - 1) * 0.4;
-      if (ct < lightDur) {
-        const bolts = power > 1 ? 10 : 7;
-        ctx.save();
-        ctx.globalAlpha = 1 - ct / lightDur;
-        for (let i = 0; i < bolts; i++) {
-          const a = (i / bolts) * Math.PI * 2 + rnd(i * 5 + Math.floor(ct * 40)) * 0.5;
-          drawBolt(160, 132, 160 + Math.cos(a) * 190 * Math.min(1.3, power), 132 + Math.sin(a) * 145 * Math.min(1.3, power), i * 19 + Math.floor(ct * 55), i % 2 ? '#ffffff' : '#e0a8ff', power > 1 ? 2.4 : 2);
-        }
-        ctx.restore();
-      }
-      // Flying debris
-      const debrisCount = power > 1 ? 64 : 44;
-      for (let i = 0; i < debrisCount; i++) {
-        const life = ct - rnd(i * 3.7 + power) * 0.16;
-        if (life <= 0 || life > lifeMax) continue;
-        const ang = rnd(i * 9.3 + power) * Math.PI * 2;
-        const sp = (60 + rnd(i * 14.1) * 155) * Math.min(1.4, power);
-        const dx = 160 + Math.cos(ang) * sp * life;
-        const dy = 132 + Math.sin(ang) * sp * life * 0.7 + 125 * life * life;
-        ctx.fillStyle = i % 3 === 0 ? '#ffe066' : i % 3 === 1 ? '#ff7aa8' : '#c38cff';
-        ctx.globalAlpha = Math.max(0, 1 - life / lifeMax);
-        ctx.fillRect(Math.round(dx), Math.round(dy), 2 + (i % 4), 2 + (i % 3));
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    // Landing / knockback dust
-    const dustP = Math.max(
-      frac(bt, landT, landT + 0.35) * (1 - frac(bt, landT + 0.35, landT + 0.75)),
-      frac(bt, knockT1, knockT1 + 0.35) * (1 - frac(bt, knockT1 + 0.35, knockT1 + 0.8)),
-      frac(bt, knockT2, knockT2 + 0.35) * (1 - frac(bt, knockT2 + 0.35, knockT2 + 0.8)),
-    );
-    if (dustP > 0.01) {
-      ctx.save();
-      for (let i = 0; i < 12; i++) {
-        const side = i % 2;
-        const cx = side ? nx + (i % 4 - 1) * 14 : gx + (i % 4 - 1) * 14;
-        const rad = 4 + dustP * 14 + (i % 3) * 2;
-        ctx.fillStyle = i % 2 ? 'rgba(190,160,240,' + (dustP * 0.35).toFixed(2) + ')' : 'rgba(120,96,170,' + (dustP * 0.3).toFixed(2) + ')';
-        ctx.beginPath();
-        ctx.arc(cx, 190 - dustP * (8 + (i % 4) * 4), rad, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    ctx.restore();
-
-    // Impact white flashes (inside viewport)
-    let clashFlash = 0;
-    if (bt >= clashT1) clashFlash = Math.max(clashFlash, 1 - (bt - clashT1) / 0.17);
-    if (bt >= clashT2) clashFlash = Math.max(clashFlash, 1 - (bt - clashT2) / 0.27);
-    if (clashFlash > 0) {
-      ctx.fillStyle = 'rgba(255,255,255,' + clashFlash.toFixed(2) + ')';
-      ctx.fillRect(0, 34, 320, 172);
-    }
-    // Opening lightning flash
-    if (bt < 0.22) {
-      ctx.fillStyle = 'rgba(255,255,255,' + (1 - bt / 0.22).toFixed(2) + ')';
-      ctx.fillRect(0, 34, 320, 172);
-    }
+    OpeningDuel.draw(t - fightStart);
 
     // Classic widescreen letterbox bars (unchanged original framing)
     ctx.fillStyle = '#000000';
@@ -7451,8 +6630,9 @@
     Pixel.drawText(ctx, hint, 160 - Math.floor(Pixel.measureText(hint, 1) / 2), 219, '#bcb5e0', 1);
 
     // White flash into the Charizard finale.
-    if (bt > fadeT) {
-      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, (bt - fadeT) / (DUEL_DUR - fadeT)).toFixed(2) + ')';
+    const fade = 0.67;
+    if (t > fightEnd - fade) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (1 - (fightEnd - t) / fade).toFixed(2) + ')';
       ctx.fillRect(0, 0, 320, 240);
     }
   }
@@ -7941,6 +7121,79 @@
     return !!sp && (sp.learnset || []).some((en) => en[1] === moveId);
   }
 
+  // The OPTION screen's rows. `at` is the current choice; `set` picks another by position.
+  function optionRows() {
+    const pick = (label, key, values, choices, after) => ({
+      label,
+      choices: choices || values.map((v) => String(v).toUpperCase()),
+      at: Math.max(0, values.indexOf(options[key])),
+      set(i) {
+        options[key] = values[i];
+        if (after) after(values[i]);
+      },
+    });
+    const changed = () => window.dispatchEvent(new Event('gameoptionschange'));
+
+    // A custom interval from the Noentiendo menu joins the list while it is in use.
+    const every = [0, 1, 5, 10, 30];
+    if (!every.includes(options.autoSaveMinutes)) every.push(options.autoSaveMinutes);
+    every.sort((a, b) => a - b);
+
+    const rows = [
+      pick('TEXT SPEED', 'textSpeed', ['SLOW', 'NORMAL', 'FAST']),
+      pick('TEXT STYLE', 'lyricText', [false, true], ['BOX', 'LYRICS']),
+      pick('BATTLE SCENE', 'battleAnim', [true, false], ['ON', 'OFF']),
+      {
+        label: 'SOUND',
+        choices: ['ON', 'MUTE'],
+        at: GameAudio.isMuted() ? 1 : 0,
+        set: (i) => setSound(i === 1),
+      },
+      {
+        label: 'AUTO-SAVE',
+        choices: every.map((m) => (m ? m + ' MIN' : 'OFF')),
+        at: options.autoSaveEnabled ? every.indexOf(options.autoSaveMinutes) : 0,
+        set(i) {
+          options.autoSaveEnabled = i > 0;
+          if (i > 0) options.autoSaveMinutes = every[i];
+          changed();
+        },
+      },
+      pick('DAY TINT', 'dayTint', ['off', 'subtle', 'full']),
+      pick('GB FRAME', 'frameMode', ['auto', 'on', 'off'], null, (mode) => {
+        if (window.MobileFrame) window.MobileFrame.setMode(mode);
+      }),
+      pick('COUCH VIEW', 'couchView', [false, true], ['OFF', 'ON'], changed),
+    ];
+    if (Art.dev) {
+      rows.push(
+        {
+          label: 'ART',
+          choices: Art.shows.map(([, name]) => name),
+          at: Art.shows.findIndex(([id]) => id === Art.show),
+          set: (i) => Art.choose(Art.shows[i][0]),
+        },
+        {
+          label: 'SPRITES',
+          choices: ['A: LOOK THROUGH THE ART'],
+          open() {
+            window.GameInput.clear();
+            Art.openBrowser();
+          },
+        },
+      );
+    }
+    rows.push({
+      label: 'JUKEBOX',
+      choices: ['A: OPEN SOUND TEST'],
+      open() {
+        game.jukeIdx = 0;
+        game.mode = 'jukebox';
+      },
+    });
+    return rows;
+  }
+
   function drawOptions() {
     ctx.fillStyle = '#e8ecf4';
     ctx.fillRect(0, 0, 320, 240);
@@ -7951,80 +7204,53 @@
     Pixel.drawText(ctx, 'OPTION', 14, 7, '#ffe58a', 1, '#1e0e38');
     Pixel.drawText(ctx, 'L/R: CHANGE  B: BACK', 174, 7, '#d8c8ff', 1);
 
-    const artChoices = Art.shows.map(([, name]) => name);
-    const artNow = Art.shows.find(([id]) => id === Art.show)[1];
-    const rows = [
-      {
-        label: 'TEXT SPEED',
-        choices: ['SLOW', 'NORMAL', 'FAST'],
-        val: options.textSpeed,
-      },
-      {
-        label: 'BATTLE SCENE',
-        choices: ['ON', 'OFF'],
-        val: options.battleAnim ? 'ON' : 'OFF',
-      },
-      {
-        label: 'SOUND',
-        choices: ['ON', 'MUTE'],
-        val: options.muted ? 'MUTE' : 'ON',
-      },
-      {
-        label: 'GB FRAME',
-        choices: ['AUTO', 'ON', 'OFF'],
-        val: options.frameMode.toUpperCase(),
-      },
-      {
-        label: 'DAY TINT',
-        choices: ['OFF', 'SUBTLE', 'FULL'],
-        val: (options.dayTint || 'subtle').toUpperCase(),
-      },
-      ...(Art.dev
-        ? [
-            {
-              label: 'ART',
-              choices: artChoices.length > 3 ? [artNow] : artChoices,
-              val: artNow,
-            },
-            { label: 'SPRITES', choices: ['A: LOOK THROUGH THE ART'], val: '' },
-          ]
-        : []),
-      { label: 'JUKEBOX', choices: ['A: OPEN SOUND TEST'], val: '' },
-    ];
-
-    // Two more rows in dev mode, so they sit closer together.
-    const [top, step, high, pad] = Art.dev ? [26, 23, 21, 7] : [27, 30, 27, 10];
-    rows.forEach((r, idx) => {
-      const y = top + idx * step;
-      const sel = game.optIdx === idx;
-      Pixel.drawBox(ctx, 12, y, 296, high, {
+    const rows = optionRows();
+    const shown = 7, top = 27, step = 26, pad = 9;
+    const max = rows.length - shown;
+    const first = Math.max(0, Math.min(max, game.optIdx - Math.floor(shown / 2)));
+    rows.slice(first, first + shown).forEach((r, k) => {
+      const y = top + k * step;
+      const sel = game.optIdx === first + k;
+      Pixel.drawBox(ctx, 10, y, 292, 24, {
         bg: sel ? '#faf5ff' : '#ffffff',
         borderOuter: sel ? '#4c2a85' : '#181a24',
         borderMid: sel ? '#7c4dff' : '#4a5568',
         borderLight: '#cbd5e0',
         accent: '#7c4dff',
       });
-      Pixel.drawText(
-        ctx,
-        (sel ? '> ' : '  ') + r.label,
-        20,
-        y + pad,
-        sel ? '#4c2a85' : '#181a24',
-        1,
-      );
-      r.choices.forEach((c, ci) => {
-        const cx = 128 + ci * 62;
-        const active = c === r.val;
+      const ink = sel ? '#4c2a85' : '#181a24';
+      Pixel.drawText(ctx, (sel ? '> ' : '  ') + r.label, 18, y + pad, ink, 1);
+      // Long lists show only the current choice, between arrows.
+      const wide = r.choices.length > 3;
+      (wide ? [r.choices[r.at]] : r.choices).forEach((c, ci) => {
+        const cx = (wide ? 140 : 126) + ci * 62;
+        const active = r.set && (wide || ci === r.at);
+        const w = c.length * 6;
         if (active) {
           ctx.fillStyle = '#4c2a85';
-          ctx.fillRect(cx - 4, y + pad - 3, c.length * 6 + 8, 13);
+          ctx.fillRect(cx - 4, y + pad - 3, w + 8, 13);
         }
         Pixel.drawText(ctx, c, cx, y + pad, active ? '#ffe58a' : '#718096', 1);
+        if (wide) {
+          Pixel.drawText(ctx, '>', cx + w + 9, y + pad, ink, 1);
+          ctx.save();
+          ctx.translate(cx - 9, 0);
+          ctx.scale(-1, 1);
+          Pixel.drawText(ctx, '>', 0, y + pad, ink, 1);
+          ctx.restore();
+        }
       });
     });
+    // Scroll bar
+    const barH = shown * step - 2;
+    ctx.fillStyle = '#cbd5e0';
+    ctx.fillRect(308, top, 4, barH);
+    ctx.fillStyle = '#7c4dff';
+    const thumb = Math.round((barH * shown) / rows.length);
+    ctx.fillRect(308, top + Math.round(((barH - thumb) * first) / max), 4, thumb);
 
     const backSel = game.optIdx === rows.length;
-    Pixel.drawBox(ctx, 110, Art.dev ? 213 : 210, 100, Art.dev ? 22 : 24, {
+    Pixel.drawBox(ctx, 110, 212, 100, 24, {
       bg: backSel ? '#4c2a85' : '#ffffff',
       borderOuter: '#181a24',
       borderMid: '#7c4dff',
@@ -8035,7 +7261,7 @@
       ctx,
       (backSel ? '> ' : '  ') + 'DONE',
       142,
-      Art.dev ? 220 : 218,
+      220,
       backSel ? '#ffe58a' : '#181a24',
       1,
     );
@@ -8245,66 +7471,6 @@
       Pixel.drawText(ctx, 'WIPEOUT! SCORE ' + Math.floor(b.score) + '  BEST ' + Math.floor(b.best), 42, 102, '#ffffff', 1, '#1e0e38');
       Pixel.drawText(ctx, 'A: SURF AGAIN   B: LEAVE', 62, 122, '#ffffff', 1, '#1e0e38');
     }
-  }
-
-  function drawPrinter() {
-    ctx.fillStyle = '#e9e2d0';
-    ctx.fillRect(0, 0, 320, 240);
-    ctx.fillStyle = '#4c2a85';
-    ctx.fillRect(0, 0, 320, 22);
-    Pixel.drawText(ctx, 'GAME BOY PRINTER', 12, 7, '#ffe58a', 1, '#1e0e38');
-    Pixel.drawText(ctx, 'A: PRINT  B: BACK', 196, 7, '#d8c8ff', 1);
-    const opts = ['POKéDEX DATA', 'PARTY DATA', 'BOX DATA', 'EXIT'];
-    opts.forEach((t, i) => {
-      const y = 42 + i * 20;
-      const sel = i === game.printerIdx;
-      Pixel.drawText(ctx, (sel ? '> ' : '  ') + t, 16, y, sel ? '#4c2a85' : '#181a24', 1);
-    });
-    Pixel.drawBox(ctx, 158, 34, 148, 158, {
-      bg: '#ffffff',
-      borderOuter: '#181a24',
-      borderMid: '#8a94a6',
-      borderLight: '#e2e8f0',
-      accent: '#4c2a85',
-    });
-    const caught = Object.keys(game.dexCaught || {}).length;
-    const seen = Object.keys(game.dexSeen || {}).length;
-    Pixel.drawText(ctx, 'POKéMON REPORT', 172, 44, '#181a24', 1);
-    Pixel.drawText(ctx, 'SEEN: ' + seen, 172, 62, '#181a24', 1);
-    Pixel.drawText(ctx, 'CAUGHT: ' + caught, 172, 76, '#181a24', 1);
-    Pixel.drawText(ctx, 'PARTY: ' + (game.party || []).length + '/6', 172, 90, '#181a24', 1);
-    Pixel.drawText(ctx, 'BADGES: ' + (game.badges || []).length, 172, 104, '#181a24', 1);
-    const px = 198;
-    const py = 128;
-    ctx.fillStyle = '#ffd23f';
-    ctx.fillRect(px, py, 28, 26);
-    ctx.fillRect(px + 1, py - 12, 8, 14);
-    ctx.fillRect(px + 19, py - 12, 8, 14);
-    ctx.fillStyle = '#181a24';
-    ctx.fillRect(px + 1, py - 12, 8, 6);
-    ctx.fillRect(px + 19, py - 12, 8, 6);
-    ctx.fillRect(px + 7, py + 8, 3, 4);
-    ctx.fillRect(px + 18, py + 8, 3, 4);
-    ctx.fillStyle = '#e8545e';
-    ctx.fillRect(px, py + 14, 5, 5);
-    ctx.fillRect(px + 23, py + 14, 5, 5);
-    const msg = game.printerMsg;
-    if (msg) {
-      Pixel.drawText(ctx, msg, 168, 164, game.printerFlash > 0 ? '#2f855a' : '#4a5568', 1);
-      if (game.printerFlash > 0) {
-        Pixel.drawText(
-          ctx,
-          Math.floor(game.printerFlash * 12) % 2 ? 'PRINTING...' : '',
-          168,
-          176,
-          '#2f855a',
-          1,
-        );
-      }
-    } else {
-      Pixel.drawText(ctx, 'SELECT DATA TO PRINT', 166, 170, '#4a5568', 1);
-    }
-    Pixel.drawText(ctx, 'GAME BOY PRINTER IS READY!', 16, 224, '#4a5568', 1);
   }
 
   function drawIntro() {
@@ -8608,7 +7774,16 @@
   }
 
   function drawDialogAndChoice() {
-    if (game.curDialog) {
+    if (game.curDialog && options.lyricText) {
+      // With a choice box open, stay below it.
+      const top = game.choice ? 174 : 138;
+      LyricText.show(
+        game.curDialog,
+        game.dialogChars,
+        { x: 10, y: top, w: 300, h: 232 - top, bottom: true, scrim: true },
+        !game.choice && game.dialogChars >= game.curDialog.length,
+      );
+    } else if (game.curDialog) {
       Pixel.drawBox(ctx, 6, 174, 308, 60, { bg: "#f7f5eb", accent: "#d95b5b" });
       const shown = game.curDialog.slice(0, Math.floor(game.dialogChars));
       const lines = Pixel.wrapText(shown, 47);
@@ -8646,7 +7821,7 @@
       ["EARTH",   PokemonArt.getEarthBadge],
     ];
     if (game.menuSub === "main") {
-      Pixel.drawBox(ctx, 208, 8, 106, 134, { bg: "#f7f5eb", accent: "#3b7dd8" });
+      Pixel.drawBox(ctx, 208, 8, 106, MAIN_MENU.length * 18 + 14, { bg: "#f7f5eb", accent: "#3b7dd8" });
       MAIN_MENU.forEach((item, i) => {
         const oy = 18 + i * 18;
         if (game.menuIdx === i) {
@@ -9488,7 +8663,6 @@
     else if (game.mode === 'main_menu') drawMainMenu();
     else if (game.mode === 'options') drawOptions();
     else if (game.mode === 'jukebox') drawJukebox();
-    else if (game.mode === 'printer') drawPrinter();
     else if (game.mode === 'beach') drawBeach();
     else if (game.mode === 'town_map') drawTownMap();
     else if (game.mode === 'intro') drawIntro();
@@ -9522,6 +8696,14 @@
         ctx.fillRect(x, i * sh, w, sh);
       }
     }
+
+    let visible = game.naming ? 0 : 1;
+    if (game.fade) {
+      const p = game.fade.t / game.fade.dur;
+      visible *= game.fade.dir === 'out' ? 1 - p : p;
+    }
+    if (game.shutter) visible *= 1 - Math.min(1, game.shutter.t / game.shutter.dur);
+    LyricText.finish(visible);
   }
 
   // Basic Gamepad polling

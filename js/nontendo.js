@@ -187,7 +187,13 @@
   bindSetting("nt-show-save", "showQuickSave", refreshExtraButtons);
   bindSetting("nt-show-map", "showTownMap", refreshExtraButtons);
   bindSetting("nt-speed", "fastForwardSpeed", refreshFastForward, "number");
-  bindSetting("nt-couch", "couchView", refreshDisplay);
+  // Settings changed on the game's own OPTION screen
+  window.addEventListener("gameoptionschange", () => {
+    byId("nt-auto-save").checked = options.autoSaveEnabled;
+    minutes.value = options.autoSaveMinutes;
+    refreshAutoSave();
+    refreshDisplay();
+  });
   topOffset.addEventListener("input", () => {
     options.portraitTopOffset = topOffset.valueAsNumber;
     refreshDisplay();

@@ -585,7 +585,7 @@ window.Battle = (function() {
       return;
     }
     if (state.phase === "msg") {
-      state.msgChars = Math.min(state.curMsg.length, state.msgChars + dt * 65);
+      state.msgChars = Math.min(state.curMsg.length, state.msgChars + dt * (window.GameOptions.lyricText ? 36 : 65));
     }
 
     if (state.phase === "catch" && state.ballAnim) {
@@ -1100,10 +1100,15 @@ window.Battle = (function() {
 
     // Bottom dialog box
     ctx.fillStyle = "#0e121f"; ctx.fillRect(0, 170, 320, 70);
-    Pixel.drawBox(ctx, 4, 172, 312, 64, { bg: "#1c2336", borderOuter: "#0e121f", borderMid: "#526b96", borderLight: "#9ab3db", accent: "#ffe066" });
     const msg = p < 0.80
       ? ("What? " + ev.fromName + " is evolving!")
       : ("Congratulations! Your " + ev.fromName + " evolved into " + ev.toName + "!");
+    if (window.GameOptions.lyricText) {
+      const since = p < 0.80 ? ev.t : ev.t - ev.dur * 0.80; // seconds since this message began
+      LyricText.show(msg, Math.min(msg.length, since * 36), { x: 8, y: 173, w: 304, h: 63 }, ev.t > 2.6);
+      return;
+    }
+    Pixel.drawBox(ctx, 4, 172, 312, 64, { bg: "#1c2336", borderOuter: "#0e121f", borderMid: "#526b96", borderLight: "#9ab3db", accent: "#ffe066" });
     Pixel.wrapText(msg, 46).slice(0, 3).forEach((ln, i) => {
       Pixel.drawText(ctx, ln, 16, 184 + i * 14, "#f5f7ff", 1, "#0d111c");
     });
@@ -1216,9 +1221,16 @@ window.Battle = (function() {
 
     // Bottom Battle Dialog / Command Bar (y = 170..240)
     ctx.fillStyle = "#0e121f"; ctx.fillRect(0, 170, 320, 70);
-    Pixel.drawBox(ctx, 4, 172, 312, 64, { bg: "#1c2336", borderOuter: "#0e121f", borderMid: "#526b96", borderLight: "#9ab3db", accent: "#e8545e" });
+    const talking = ["msg", "anim", "catch", "forget_yesno"].includes(state.phase);
+    const lyrics = talking && window.GameOptions.lyricText;
+    if (!lyrics) Pixel.drawBox(ctx, 4, 172, 312, 64, { bg: "#1c2336", borderOuter: "#0e121f", borderMid: "#526b96", borderLight: "#9ab3db", accent: "#e8545e" });
 
-    if (state.phase === "msg" || state.phase === "anim" || state.phase === "catch" || state.phase === "forget_yesno") {
+    if (lyrics) {
+      if (state.curMsg) LyricText.show(
+        state.curMsg, state.msgChars, { x: 8, y: 173, w: 304, h: 63 },
+        state.phase === "msg" && state.msgChars >= state.curMsg.length,
+      );
+    } else if (talking) {
       const shown = state.curMsg.slice(0, Math.floor(state.msgChars));
       const lines = Pixel.wrapText(shown, 47);
       lines.slice(0, 3).forEach((ln, i) => {

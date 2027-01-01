@@ -72,6 +72,9 @@
       border: 2px solid #080a10;
       touch-action: none;
     }
+    /* Lyric dialog: js/lyric_text.js lines this up with the game screen */
+    #lyric-layer { position: absolute; z-index: 3; pointer-events: none; }
+    #lyric-layer[hidden] { display: none; }
     #intro-effects {
       position: fixed;
       z-index: 8;
@@ -1484,7 +1487,6 @@
     </fieldset>
     <fieldset>
       <legend>Display</legend>
-      <div class="nt-row"><label><input id="nt-couch" type="checkbox" /> Couch background</label></div>
       <div class="nt-row">
         <label for="nt-top-offset">Lower portrait top</label>
         <div class="nt-range">
@@ -1583,10 +1585,12 @@
   <script src="js/data.js"></script>
   <script src="js/maps.js"></script>
   <script src="js/vfx.js"></script>
+  <script src="js/lyric_text.js"></script>
   <script src="js/battle.js"></script>
   <script src="art/packs.js"></script>
   <script src="js/art.js"></script>
   <script src="js/mobile_frame.js"></script>
+  <script src="js/opening_duel.js"></script>
   <script src="js/charizard_intro.js"></script>
   <script src="js/launch.js"></script>
   <script src="js/engine.js"></script>
