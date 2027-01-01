@@ -4983,11 +4983,14 @@
           openDialog(['Those are POKé BALLs. They contain POKéMON!']);
           return;
         }
+        game.starterPreview = { species: sb.species, since: game.time };
+        GameAudio.sfx('ball');
         openDialog([sb.prompt], () => {
           game.choice = {
             options: ['YES', 'NO'],
             idx: 0,
             onPick: (i) => {
+              game.starterPreview = null;
               if (i !== 0) return;
               const counter = {
                 charmander: 'squirtle',
@@ -7777,7 +7780,52 @@
     drawDialogAndChoice();
   }
 
+  // Oak's lab: a card for the POKéMON in the ball, open until YES or NO is picked.
+  // It ends above the dialog text and the YES/NO box.
+  function drawStarterPreview() {
+    const { species, since } = game.starterPreview;
+    const sp = GameData.SPECIES[species];
+    const age = game.time - since;
+    const x = 20, y = 8, w = 280, h = 110;
+    const grow = Math.min(1, age / 0.18);
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(grow, grow);
+    ctx.translate(-x - w / 2, -y - h / 2);
+
+    const color = GameData.TYPE_COLORS[sp.types[0]];
+    Pixel.drawBox(ctx, x, y, w, h, { bg: '#f7f5eb', accent: color });
+    ctx.fillStyle = '#eef2f8';
+    ctx.fillRect(x + 10, y + 12, 86, 86);
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 10, y + 74, 86, 24);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#b8c4d9';
+    ctx.strokeRect(x + 10.5, y + 12.5, 85, 85);
+    // Two hops hello, then a gentle bob
+    const hop =
+      age < 0.9
+        ? -Math.round(Math.abs(Math.sin((age / 0.9) * Math.PI * 2)) * 7)
+        : Math.round(Math.sin(game.time * 3.5));
+    const sprite = PokemonArt.getBattleSprite(species, false, game.time);
+    ctx.drawImage(sprite, x + 13, y + 16 + hop, 80, 80);
+
+    const tx = x + 106;
+    const num = '#' + String(sp.num).padStart(3, '0');
+    Pixel.drawText(ctx, num + ' ' + sp.name, tx, y + 14, '#1e2438', 1);
+    Pixel.drawText(ctx, 'Lv5', x + w - 30, y + 14, '#4c566a', 1);
+    sp.types.forEach((t, i) =>
+      Pixel.drawTypeBadge(ctx, t, tx + i * 56, y + 27, 52),
+    );
+    Pixel.wrapText(sp.dex, 27).slice(0, 5).forEach((line, i) => {
+      Pixel.drawText(ctx, line, tx, y + 46 + i * 11, '#1e2438', 1);
+    });
+    ctx.restore();
+  }
+
   function drawDialogAndChoice() {
+    if (game.starterPreview) drawStarterPreview();
     if (game.curDialog && options.lyricText) {
       // With a choice box open, stay below it.
       const top = game.choice ? 174 : 138;
