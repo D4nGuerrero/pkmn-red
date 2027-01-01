@@ -7,6 +7,8 @@
 //
 // Drawings come from the folders listed in art/packs.js:
 // - art/game/ is finished art. Every player sees it, always.
+// - art/drawn/ is Pokémon drawn by hand, big and smooth (see js/drawings.js). POKéMON ART on the
+//   OPTION screen switches between these and the pixel ones.
 // - The other folders are packs for trying things out, on top of the finished art, in dev mode only.
 //   The sprite browser (art.html) can also load a PNG into a pack on this device only. That copy is
 //   kept in IndexedDB, away from the saves in localStorage, and wins over the file of the same name.
@@ -32,7 +34,8 @@ window.Art = (function() {
   const listed = Array.isArray(window.ART_PACKS)
     ? window.ART_PACKS.filter((p) => p && /^[\w-]+$/.test(p.folder) && p.folder !== "code") : [];
   const finished = listed.find((p) => p.folder === "game");
-  const packs = listed.filter((p) => p !== finished);
+  const drawn = listed.find((p) => p.folder === "drawn");
+  const packs = listed.filter((p) => p !== finished && p !== drawn);
   if (!packs.length) packs.push({ folder: "mine", name: "MINE", files: [] });
   const shows = [["code", "ORIGINAL"], ["game", "GAME"], ...packs.map((p) => [p.folder, p.name])];
   const original = {
@@ -225,8 +228,20 @@ window.Art = (function() {
     return orig;
   }
   const side = (id, back) => "pokemon_" + id + (back ? "_back" : "_front");
-  PokemonArt.getSprite = (id, back = false) => swap(original.pokemon(id, back), side(id, back));
-  PokemonArt.getBattleSprite = (id, back, time) => swap(original.pokemonMoving(id, back, time), side(id, back));
+  // Hand-drawn Pokémon are files named by Pokédex number: 004.png, and 004_back.png from behind.
+  // One without a drawing keeps its pixel art. In dev mode, a pack being tried comes first.
+  let drawings = new Map();
+  const cutOuts = new Map();
+  function drawing(id, back) {
+    if (choice.show === "code" || !window.GameOptions || !GameOptions.drawnPokemon) return null;
+    const mon = GameData.SPECIES[id];
+    const name = mon && String(mon.num).padStart(3, "0") + (back ? "_back" : "");
+    if (!drawings.has(name) || sheets.has(side(id, back))) return null;
+    if (!cutOuts.has(name)) cutOuts.set(name, Drawings.cutOut(drawings.get(name).image));
+    return cutOuts.get(name);
+  }
+  PokemonArt.getSprite = (id, back = false) => drawing(id, back) || swap(original.pokemon(id, back), side(id, back));
+  PokemonArt.getBattleSprite = (id, back, time) => drawing(id, back) || swap(original.pokemonMoving(id, back, time), side(id, back));
   PokemonArt.getItemIcon = (id) => swap(original.item(id), "item_" + id);
 
   // Pieces with a getter of their own, one PNG each. The sprite browser lists these too.
@@ -269,6 +284,7 @@ window.Art = (function() {
   // The game waits for this before its first picture, so nobody sees the old art first.
   const ready = Promise.all([
     readFiles(finished).then((found) => { gameSheets = found; changed(); }),
+    readFiles(drawn).then((found) => { drawings = found; }),
     load()
   ]);
 

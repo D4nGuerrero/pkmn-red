@@ -153,20 +153,6 @@ window.LyricText = (function () {
     ctx.restore();
   }
 
-  function fit() {
-    const w = game.clientWidth, h = game.clientHeight;
-    const dpr = window.devicePixelRatio || 1;
-    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
-    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-    const place = {
-      left: game.offsetLeft + game.clientLeft + "px",
-      top: game.offsetTop + game.clientTop + "px",
-      width: w + "px",
-      height: h + "px",
-    };
-    for (const k in place) if (canvas.style[k] !== place[k]) canvas.style[k] = place[k];
-  }
-
   // Call once at the end of every frame. `dim` is how visible the scene is (fades, wipes).
   function finish(dim) {
     const now = performance.now() / 1000;
@@ -182,7 +168,7 @@ window.LyricText = (function () {
       return;
     }
     canvas.hidden = false;
-    fit();
+    Drawings.fit(canvas);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(canvas.width / 320, 0, 0, canvas.height / 240, 0, 0);

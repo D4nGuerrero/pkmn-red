@@ -23,7 +23,9 @@
     portraitTopOffset: null,
     portraitShift: 0,
     couchView: false,
-    lyricText: false, // big animated words instead of the dialog box
+    lyricText: true, // big animated words instead of the dialog box
+    drawnPokemon: true, // hand-drawn Pokémon where there is a drawing (art/drawn/)
+    rev: 2, // 2: lyric text became the default
   };
   try {
     const savedOpt = JSON.parse(localStorage.getItem(OPT_KEY) || 'null');
@@ -43,7 +45,8 @@
         'showTownMap',
         'autoSaveEnabled',
         'couchView',
-        'lyricText',
+        'drawnPokemon',
+        ...(savedOpt.rev >= 2 ? ['lyricText'] : []),
       ]) {
         if (typeof savedOpt[key] === 'boolean') options[key] = savedOpt[key];
       }
@@ -7159,6 +7162,7 @@
           changed();
         },
       },
+      pick('POKéMON ART', 'drawnPokemon', [true, false], ['DRAWN', 'PIXEL']),
       pick('DAY TINT', 'dayTint', ['off', 'subtle', 'full']),
       pick('GB FRAME', 'frameMode', ['auto', 'on', 'off'], null, (mode) => {
         if (window.MobileFrame) window.MobileFrame.setMode(mode);
@@ -8657,6 +8661,7 @@
   }
 
   function render() {
+    Drawings.begin();
     ctx.imageSmoothingEnabled = false;
     if (game.mode === 'boot_intro') drawBootIntro();
     else if (game.mode === 'title') drawTitle();
@@ -8696,6 +8701,8 @@
         ctx.fillRect(x, i * sh, w, sh);
       }
     }
+
+    Drawings.finish();
 
     let visible = game.naming ? 0 : 1;
     if (game.fade) {

@@ -72,7 +72,9 @@
       border: 2px solid #080a10;
       touch-action: none;
     }
-    /* Lyric dialog: js/lyric_text.js lines this up with the game screen */
+    /* Full-resolution layers, lined up with the game screen by js/drawings.js */
+    #drawing-layer { position: absolute; z-index: 2; pointer-events: none; }
+    #drawing-layer[hidden] { display: none; }
     #lyric-layer { position: absolute; z-index: 3; pointer-events: none; }
     #lyric-layer[hidden] { display: none; }
     #intro-effects {
@@ -1585,6 +1587,7 @@
   <script src="js/data.js"></script>
   <script src="js/maps.js"></script>
   <script src="js/vfx.js"></script>
+  <script src="js/drawings.js"></script>
   <script src="js/lyric_text.js"></script>
   <script src="js/battle.js"></script>
   <script src="art/packs.js"></script>
